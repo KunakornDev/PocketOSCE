@@ -29,9 +29,9 @@ const paint=g=>{g?document.documentElement.dataset.g=g:delete document.documentE
 // puts the page's own name in the address bar. An address that turned out to be another page is replaced, not added, so the back button never lands on it again
 const addr=(asked,to)=>{const h=location.hash.slice(1);if(h===to)return;if(h===asked||!h)history.replaceState(null,'','#'+to);else location.hash=to};
 // a page that could not be downloaded: say so and offer another try
-const sorry=again=>{$('#main').innerHTML='<p class="msg">เปิดหน้านี้ไม่ได้ เช็กอินเทอร์เน็ตแล้วลองอีกครั้ง<button type="button" class="xb">ลองอีกครั้ง</button></p>';$('.msg button').onclick=again};
+const sorry=again=>{$('#bar').hidden=true;$('#main').innerHTML='<p class="msg">เปิดหน้านี้ไม่ได้ เช็กอินเทอร์เน็ตแล้วลองอีกครั้ง<button type="button" class="xb">ลองอีกครั้ง</button></p>';$('.msg button').onclick=again};
 async function go(r,o={}){
- r=r||'home';clearInterval(xtick);xm=0;if(/^exam(-\d+)?$/.test(r))return xgo(+r.slice(5)||0);
+ r=r||'home';document.querySelectorAll('dialog[open]').forEach(d=>d.close());clearInterval(xtick);xm=0;if(/^exam(-\d+)?$/.test(r))return xgo(+r.slice(5)||0);
 const cc=!r.includes('-')&&Book.chapters.find(c=>c.id===r);if(cc){route=r;addr(r,r);halt();toc(false);ch=cc;sec=grp=null;paint(cc.sub.g);page();return}
  const f=find(r);if(!f){const g=r.startsWith('g-')?r.slice(2):'';route=Book.subs.some(x=>x.g===g||x.parts&&x.parts.some((_,i)=>x.g+(i+1)===g))?r:'home';addr(r,route);halt();toc(false);ch=sec=null;home(g);return}
  route=key(f.c,f.s);addr(r,route);if(f.s[3]!=='9')only='';
