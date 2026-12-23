@@ -237,7 +237,7 @@ const cues=i=>(P[i].dataset.c||'').split('|'),stage=()=>$('.stage');
 const show=(i,k)=>{sub=k;const s=stage();if(s)Stage.point(s,i?cues(i)[k]:'')};
 const tap=()=>own&&!sound&&Voice.kind==='claude';
 const where=()=>{const f=mem.last&&find(mem.last),m=f&&(!ch||f.c===ch)?f:null,c=ch||Book.chapters.find(c=>c.sub.g==='med');if(!c)return{k:'home',t:''};return m?{k:mem.last,t:`เรียนต่อ: ${base(m.c)} ${m.s.g.t?m.s.g.t+' ':''}${m.s[1]}`}:{k:key(c,secs(c)[0]),t:`กดเล่นเพื่อฟัง ${base(c)}`}};
-const tell=m=>$('#now').textContent=m||(!sec&&!xm?where().t:tap()?'แตะรูปลำโพงเพื่อเปิดเสียง':Voice.kind==='silent'?(Voice.info.off?'เสียงอ่านถูกปิดไว้ เปิดได้ที่เมนู Permissions':'เครื่องนี้ไม่มีเสียงอ่าน กดเล่นเพื่อดูตัวไฮไลต์เดินตามข้อความ'):xm?`จำลองสอบ ข้อ ${xm} แตะบรรทัดเพื่อฟัง`:`${base(ch)}: ${grp.t?grp.t+' ':''}${sec[1]}`);
+const tell=m=>$('#now').textContent=m||(!sec&&!xm?where().t:tap()?'แตะรูปลำโพงเพื่อเปิดเสียง':Voice.kind==='silent'?(Voice.info.off?'เสียงอ่านถูกปิดไว้ เปิดได้ที่เมนู Permissions':'เครื่องนี้ไม่มีเสียงไทย แตะรูปลำโพงเพื่อดูวิธีแก้'):xm?`จำลองสอบ ข้อ ${xm} แตะบรรทัดเพื่อฟัง`:`${base(ch)}: ${grp.t?grp.t+' ':''}${sec[1]}`);
 function mark(i,quiet){
  tm.forEach(clearTimeout);tm=[];P.forEach((p,k)=>p.classList.toggle('on',k===i));cur=i;$('#seek').value=i;if(sec){mem.at=i;mem.last=route;save()}show(i,0);
  const d=P[i].closest('details');if(d&&!d.open&&!P[i].closest('summary'))d.open=true;P[i].closest('.b,.n,li,.rv,.tb section')?.classList.add('see');
@@ -250,7 +250,7 @@ function mark(i,quiet){
 const bar=()=>{const b=$('#bar');b.hidden=false;b.classList.toggle('lite',!sec&&!xm);b.classList.remove('ask');if(!sec)tell()};
 const icon=()=>{const p=state==='speaking';$('#pp svg').innerHTML=p?ICON.pause:ICON.play;$('#pp').setAttribute('aria-label',p?'หยุดชั่วคราว':'เล่น')};
 function halt(){run++;tm.forEach(clearTimeout);if(state!=='idle')Voice.stop();state='idle';icon()}
-const WHY={rate_limited:'ฟังไปเยอะแล้ว ระบบขอพักเสียงสักครู่ กดถัดไปเพื่ออ่านต่อได้',busy:'ไมค์กำลังใช้งานอยู่ ปิดก่อนแล้วกดเล่นใหม่',no_gesture:'แตะเล่นอีกครั้ง',unavailable:'ตอนนี้เสียงใช้ไม่ได้ กดถัดไปเพื่ออ่านต่อได้',upstream_error:'เสียงสะดุด กดเล่นต่อได้'};
+const WHY={rate_limited:'ฟังไปเยอะแล้ว ระบบขอพักเสียงสักครู่ กดถัดไปเพื่ออ่านต่อได้',busy:'ไมค์กำลังใช้งานอยู่ ปิดก่อนแล้วกดเล่นใหม่',no_gesture:'แตะเล่นอีกครั้ง',unavailable:'เสียงไม่ออก แตะรูปลำโพงเพื่อดูวิธีแก้',upstream_error:'เสียงสะดุด กดเล่นต่อได้'};
 async function play(i){
  const my=++run,here=route;if(Voice.kind==='wait')tell('กำลังเตรียมเสียง');await Voice.ready;if(my!==run)return;
  if(tap()){want=i;mark(i);$('#bar').classList.add('ask');tell('แตะรูปลำโพง 1 ครั้ง แล้วเสียงจะเริ่มเอง');return}
@@ -258,7 +258,7 @@ async function play(i){
  const L=P.slice(i,i<stopAt?stopAt:P.length).map((p,k)=>({text:say(i+k)||'ต่อไป',id:String(i+k),lang:lang(i+k),gapBeforeMs:i+k===1?500:i+k&&p.parentElement.tagName==='H2'?450:0}));
  want=-1;mark(i);tell();
  try{for(let j=0;j<L.length;j+=90){await Voice.speak(L.slice(j,j+90),{rate,press:Date.now()-tp<2500});if(my!==run)return}if(!sec){cur=-1;P.forEach(p=>p.classList.remove('on'));tell(xm?'อ่านถึงท้ายหน้าแล้ว':'');return}mem.done[here]=1;mem.at=0;save();const n=near(1);if(n&&(n.c===ch||only))await go(key(n.c,n.s),{play:true,at:0});else{drawToc();cur=-1;P.forEach(p=>p.classList.remove('on'));tell('จบเรื่องนี้แล้ว')}}
- catch(e){if(my!==run)return;state='idle';icon();const c=e?.code;if(c==='not_granted')tell('เสียงอ่านถูกปิดไว้ เปิดได้ที่เมนู Permissions');else if(tap()){want=cur;$('#bar').classList.add('ask');tell()}else tell(WHY[c])}
+ catch(e){if(my!==run)return;state='idle';icon();const c=e?.code;if(c==='not_granted')tell('เสียงอ่านถูกปิดไว้ เปิดได้ที่เมนู Permissions');else if(tap()){want=cur;$('#bar').classList.add('ask');tell()}else{tell(WHY[c]);if(c==='unavailable'&&Voice.kind!=='claude')DeviceVoice.help()}}
 }
 const step=d=>{const i=Math.min(P.length-1,Math.max(0,cur<0?0:cur+d));state==='idle'?mark(i,true):play(i)};
 $('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);
@@ -268,13 +268,13 @@ $('#sp').textContent=rate+'×';$('#sp').onclick=()=>{const r=[1,1.2,1.4,.8],o=ra
 Voice.on.state=s=>{state=s;icon()};
 Voice.on.line=id=>{const i=+id;if(i>=P.length)return;if(cur>=0&&cur!==i&&heard>800)mpc=(mpc+heard/say(cur).length)/2;heard=0;mark(i)};
 // a sentence that names several parts moves the arrow along by the time heard
-Voice.on.position=(id,ms)=>{if(+id!==cur||!P[cur])return;heard=ms;const c=cues(cur);if(c.length>1){const k=Math.min(c.length-1,Math.floor(ms/(say(cur).length*mpc)*c.length));if(k>sub)show(cur,k)}};
+Voice.on.position=(id,ms,share)=>{if(+id!==cur||!P[cur])return;heard=ms;const c=cues(cur);if(c.length>1){const k=Math.min(c.length-1,Math.floor((share??ms/(say(cur).length*mpc))*c.length));if(k>sub)show(cur,k)}};
 Voice.on.sound=v=>{sound=v;$('#bar').classList.remove('ask');tell();if(v&&want>=0&&(sec||xm)){const i=want;want=-1;play(i)}};
 Voice.on.change=(k,w)=>{const o=Voice.info.off;if((mem.off||0)!==o){mem.off=o;save()}
- if(k==='device'&&(w==='rate_limited'||w==='unavailable'||w==='upstream_error'))tell('เสียง Claude พักอยู่ ใช้เสียงของเครื่องอ่านต่อ');else if(w==='no_device')tell('เครื่องนี้ไม่มีเสียงอ่าน ตัวไฮไลต์จะเดินตามข้อความให้');else if(state==='idle')tell();drawVoice()};
+ if(k==='device'&&(w==='rate_limited'||w==='unavailable'||w==='upstream_error'))tell('เสียง Claude พักอยู่ ใช้เสียงของเครื่องอ่านต่อ');else if(w==='no_device')tell(WHY.unavailable);else if(state==='idle')tell();drawVoice()};
 // a tap or a key: the page may ask for sound again only right after one
 ['pointerdown','keydown'].forEach(n=>addEventListener(n,()=>tp=Date.now(),true));
-const slot=async()=>{const s=$('#slot');s.hidden=false;own=await Voice.button(s);s.hidden=!own;if(own)sound=false;if(state==='idle')tell();drawVoice()};
+const slot=async()=>{const s=$('#slot');s.hidden=false;own=await Voice.button(s);s.hidden=!own;if(own)sound=false;else if(!Voice.info.claude)DeviceVoice.button(s,{halt});if(state==='idle')tell();drawVoice()};
 Voice.prefer(mem.voice);if(mem.off&&Date.now()-mem.off<6048e5)Voice.deny(mem.off);Voice.ready.then(()=>{if(state==='idle')tell();drawVoice()});Voice.settled.then(slot);
 // tapping a part of a picture starts the sentence that talks about it; a tab does the same while the voice is reading
 Stage.pick=c=>{const tab=c.endsWith(':');if(tab&&state==='idle')return;const i=P.findIndex((p,k)=>k&&(p.dataset.c||'').split('|').some(x=>tab?x.startsWith(c):x===c));if(i>0&&i!==cur)play(i)};
