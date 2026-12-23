@@ -12,10 +12,12 @@ const XI=(z=64)=>`<svg class="xi" viewBox="0 0 64 64" width="${z}" height="${z}"
 // what this reader has done. Saved data can be old or damaged, so every field is checked before it is used
 const isObj=x=>!!x&&typeof x==='object'&&!Array.isArray(x),stored=t=>{try{const m=JSON.parse(t||'{}');return isObj(m)?m:{}}catch(e){return{}}};
 let mem={done:{},last:'',at:0,rate:1,hide:0,voice:'auto',off:0};try{mem={...mem,...stored(localStorage.getItem(KEY))}}catch(e){}
-if(!isObj(mem.done))mem.done={};if(typeof mem.last!=='string')mem.last='';mem.at=Math.max(0,+mem.at||0);if(![1,1.2,1.4,.8].includes(mem.rate))mem.rate=1;if(!Array.isArray(mem.xh))delete mem.xh;if(mem.xt!=null&&!(mem.xt>=0))delete mem.xt;
+if(!isObj(mem.done))mem.done={};if(typeof mem.last!=='string')mem.last='';mem.at=Math.max(0,+mem.at||0);if(![1,1.2,1.4,.8].includes(mem.rate))mem.rate=1;if(!(mem.off>=0))mem.off=0;if(!Array.isArray(mem.xh)||!mem.xh.every(isObj))delete mem.xh;if(mem.xt!=null&&![0,5,7,10,15].includes(mem.xt))delete mem.xt;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(mem))}catch(e){}};
 // the same site open in another tab: keep what was done there, and the exam paper unless this tab is the one working on it
 addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;const m=stored(e.newValue);if(isObj(m.done))Object.assign(mem.done,m.done);if(!/^exam/.test(route))['x','xh','xt'].forEach(k=>{if(k in m)mem[k]=m[k]})});
+// leaving a station: the answer typed a moment ago is kept, unless another tab has drawn a new paper since
+addEventListener('pagehide',()=>{try{if(xm&&stored(localStorage.getItem(KEY)).x?.d===mem.x.d)save()}catch(e){}});
 let opening=null; // a lesson being downloaded; play = the reader already pressed play
 let route='',ch=null,sec=null,grp=null,only='',P=[],cur=-1,stopAt=0,want=-1,run=0,tp=0,xm=0,xtick=0,state='idle',own=false,sound=true,rate=mem.rate||1,mpc=Voice.MS/rate,heard=0,sub=0,tm=[],query='';
 // ---------- routes: #home, #g-med (a subject on the home page), #medchest (a chief complaint), #medchest-hx, #medchest-stemi9, #exam (mock exam), #exam-3 (its station 3) ----------

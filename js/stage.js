@@ -22,7 +22,7 @@ function point(st,cue){
  const[n,k]=cue.split(':'),v=st._v[n];let w;st.querySelectorAll('.view').forEach(e=>{const m=e.dataset.n===n;e.classList.toggle('show',m);e.classList.remove('f');if(m)w=e});if(!w)return;
  st.querySelectorAll('.tabs button').forEach(b=>{const m=b.dataset.v===n;b.setAttribute('aria-pressed',m);if(m){const t=b.parentElement;t.scrollTo({left:b.offsetLeft-t.offsetLeft-(t.clientWidth-b.offsetWidth)/2,behavior:calm?'auto':'smooth'})}});
  const on=[];w.querySelectorAll('[data-k]').forEach(e=>{const m=k&&e.dataset.k.split(' ').includes(k);e.classList.toggle('on',m);if(m)on.push(e)});
- const L=v.k==='art'&&v.d[k];st.querySelector('.cap b').textContent=L?L[0]:v.t;if(!on.length){p.style.opacity=0;if(!k)w.scrollTop=0;return}
+ const L=v.k==='art'&&v.d[k];const cb=st.querySelector('.cap b');cb.textContent=L?L[0]:v.t;cb.style.fontSize='';const cw=cb.clientWidth/cb.scrollWidth;if(cw<1)cb.style.fontSize=Math.max(12,15.5*cw-.1).toFixed(1)+'px';if(!on.length){p.style.opacity=0;if(!k)w.scrollTop=0;return}
  w.classList.add('f');const t=on[0],wb=w.getBoundingClientRect();let r=t.getBoundingClientRect();
  if(w.scrollHeight>w.clientHeight+4){const to=Math.max(0,Math.min(w.scrollHeight-w.clientHeight,w.scrollTop+r.top-wb.top-(w.clientHeight-r.height)/2)),d=to-w.scrollTop;w.scrollTo({top:to,behavior:calm?'auto':'smooth'});r=new DOMRect(r.x,r.y-d,r.width,r.height)}
  const box=st.querySelector('.vs').getBoundingClientRect();let x,y;
