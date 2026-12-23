@@ -4,6 +4,8 @@
 
 เปิดเว็บ: https://kunakorndev.github.io/PocketOSCE/
 
+<a href="https://github.com/KunakornDev/PocketOSCE/raw/main/files/NL3_OSCE_Master.pdf"><img src="files/download-button.png" width="400" alt="ดาวน์โหลด NL3 OSCE Master (PDF)"></a>
+
 ## โครงสร้างไฟล์
 
 - `index.html` หน้าหลัก
@@ -12,3 +14,4 @@
 - `ch/` เนื้อหาแต่ละ chief complaint (`list.js` คือสารบัญ)
 - `gx/` ข้อมูลเสริมของแต่ละวิชา
 - `fig/` รูปภาพ
+- `files/` ไฟล์ PDF ให้ดาวน์โหลด และรูปปุ่มในหน้านี้

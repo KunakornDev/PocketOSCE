@@ -82,6 +82,13 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 .xcard::after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 38%,#ffffff40 50%,transparent 62%);transform:translateX(-110%);animation:xshine 5s ease-in-out infinite;pointer-events:none}
 @keyframes xshine{0%,62%{transform:translateX(-110%)}100%{transform:translateX(110%)}}
 .xcard:hover{transform:translateY(-2px)}.xcard:active{transform:translateY(4px);box-shadow:0 2px 0 #4f0616}
+/* download the PDF book: the exam card's sister in door blue, with the same cover as on the hub shelf */
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:18px 20px;margin-top:16px;max-width:1140px}.duo .xcard{margin-top:0;max-width:none}
+.dl{display:grid;grid-template-columns:64px minmax(0,1fr) 46px;gap:14px;align-items:center;padding:12px 14px 12px 16px;border-radius:22px;text-decoration:none;color:#fff;background:linear-gradient(135deg,#2f6bf0,#1b52d1 52%,#12389a);box-shadow:0 6px 0 #0b2467,0 16px 26px -12px #0b2467;transition:transform .12s,box-shadow .12s}
+.dl .bk{width:60px;display:block;margin:-10px 0 -8px 2px;transform:rotate(-6deg);transition:transform .25s;overflow:visible}.dl text{font:700 16.5px Cabin,sans-serif}
+.dl b{display:block;font:700 21px/1.2 Cabin,"IBM Plex Sans Thai",sans-serif;text-wrap:balance}.dl b span{display:inline-block}.dl small{display:block;font-size:14.5px;line-height:1.4;margin-top:3px}
+.dl>i{width:46px;height:46px;border-radius:50%;background:#ffd23f;display:grid;place-items:center;box-shadow:0 3px 0 #b88a00}.dl>i svg{width:25px;height:25px;fill:none;stroke:#1d1a26;stroke-width:2.7;stroke-linecap:round;stroke-linejoin:round}.dl>i g{transition:transform .2s}
+.dl:hover{transform:translateY(-2px)}.dl:hover .bk{transform:rotate(-2deg) translateY(-4px)}.dl:hover>i g{transform:translateY(2.5px)}.dl:active{transform:translateY(4px);box-shadow:0 2px 0 #0b2467}
 .xlink .xi{--xg:var(--em)}.xlink .xi *{animation:none!important}.xlink .xi circle[class^=xd]{opacity:1}.xlink{font-weight:700}
 .xhd{display:grid;grid-template-columns:76px minmax(0,1fr);gap:16px;align-items:center;padding:16px 18px;border-radius:22px;color:#fff;background:linear-gradient(135deg,#e5304f,#b0102f 52%,#74091f)}.xhd h1{font-size:27px;line-height:1.15}.xhd p{font-weight:600;margin-top:2px}
 .xgo{background:linear-gradient(135deg,#e5304f,#b0102f)!important;color:#fff!important}
