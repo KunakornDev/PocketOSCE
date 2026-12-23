@@ -4,7 +4,7 @@
 <meta name="claude:search" content="Thai and English OSCE study site for the NL3 licensing exam, arranged by chief complaint inside seven colour-coded subjects: breaking bad news, medicine, OB/GYN, orthopedics, pediatrics, well baby clinic and surgery. The reader picks a chief complaint, presses play, and a voice reads each line while an arrow points at drawings and decision maps. Also: audio flashcards, station checklist, exam prep, history taking and physical examination guide.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cabin:wght@600;700&family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="css/app.css?v=5">
+<link rel="stylesheet" href="css/app.css?v=6">
 </head><body>
 <header id="top"><button id="menu" class="ic" aria-label="เปิดสารบัญ" aria-expanded="false" aria-controls="toc"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button><a href="#home" id="brand">Pocket OSCE NL3</a><span id="where"></span></header>
 <div id="veil" hidden></div>
@@ -27,10 +27,11 @@
 <script src="js/art5.js"></script>
 <script src="js/art6.js"></script>
 <script src="js/art7.js"></script><script src="js/art8.js"></script><script src="js/art9.js"></script><script src="js/art10.js"></script><script src="js/art11.js"></script><script src="js/art12.js"></script><script src="js/art13.js"></script><script src="js/art14.js"></script><script src="js/art15.js"></script><script src="js/art16.js"></script>
-<script src="js/stage.js"></script>
+<script src="js/stage.js?v=2"></script>
 <script src="js/talk.js?v=4"></script>
 <script src="js/device-voice.js?v=4"></script>
+<script>/* a browser too old for js/device-voice.js: every page still opens, without a voice */if(typeof DeviceVoice==='undefined')self.DeviceVoice={can:false,fails:0,usable:()=>false,listed:async()=>{},pick:()=>null,all:()=>[],help(){alert('เบราว์เซอร์นี้เก่าเกินกว่าจะอ่านออกเสียงได้ กรุณาอัปเดตเครื่องหรือเบราว์เซอร์')},button(after){const b=document.createElement('button');b.id='dv';b.type='button';b.className='ic';b.setAttribute('aria-label','ทำไมไม่มีเสียง');b.innerHTML='<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></svg>';b.onclick=DeviceVoice.help;after.after(b)},watch(){},wt:t=>t.length}</script>
 <script src="js/voice.js?v=4"></script>
-<script src="js/app.js?v=5"></script>
+<script src="js/app.js?v=6"></script>
 <script src="ch/list.js"></script>
 </body></html>

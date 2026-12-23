@@ -10,20 +10,29 @@ const ICON={exam:'<path d="M8 2h8v3h3v17H5V5h3zM10 4v2h4V4zM8 10v2h8v-2zM8 14v2h
 // the mock exam's own mark: a stopwatch inside a ring of ten stations; the hand passes one station a second
 const XI=(z=64)=>`<svg class="xi" viewBox="0 0 64 64" width="${z}" height="${z}" aria-hidden="true">${[...Array(10)].map((_,i)=>{const a=(i*36-72)*Math.PI/180;return`<circle class="xd${i}" cx="${(32+27*Math.cos(a)).toFixed(1)}" cy="${(35+27*Math.sin(a)).toFixed(1)}" r="3.5"/>`}).join('')}<rect class="cr" x="28.500" y="8.500" width="7" height="9" rx="2.500"/><circle class="fc" cx="32" cy="35" r="17.500"/><path class="tk" d="M32 22.500v3.500M44.500 35H41M32 47.500V44M19.500 35H23"/><path class="hd" d="M32 35V24.500"/><circle class="pv" cx="32" cy="35" r="2.800"/></svg>`;
 let mem={done:{},last:'',at:0,rate:1,hide:0,voice:'auto',off:0};try{mem={...mem,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){}
+// a saved value of the wrong shape (an old version, an interrupted save) goes back to its default, so it can never stop a page from opening
+const obj=v=>!!v&&typeof v==='object'&&!Array.isArray(v),tidy=()=>{if(!obj(mem.done))mem.done={};if(typeof mem.last!=='string')mem.last='';if(!(mem.at>=0))mem.at=0;if(![.8,1,1.2,1.4].includes(mem.rate))mem.rate=1;if(!(mem.off>=0))mem.off=0;
+ if(mem.xt!=null&&![0,5,7,10,15].includes(mem.xt))delete mem.xt;if(!Array.isArray(mem.xh)||!mem.xh.every(obj))delete mem.xh;
+ const x=mem.x;if(!(obj(x)&&Array.isArray(x.items)&&x.items.length&&x.items.every(i=>obj(i)&&typeof i.s==='string'&&typeof i.id==='string'&&obj(i.a)&&obj(i.r)&&i.n>=0&&i.t>=0)))delete mem.x};tidy();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(mem))}catch(e){}};
-let route='',ch=null,sec=null,grp=null,only='',P=[],cur=-1,stopAt=0,want=-1,run=0,tp=0,xm=0,xtick=0,state='idle',own=false,sound=true,rate=mem.rate||1,mpc=Voice.MS/rate,heard=0,sub=0,tm=[],query='';
+let hurry=false,route='',ch=null,sec=null,grp=null,only='',P=[],cur=-1,stopAt=0,want=-1,run=0,tp=0,xm=0,xtick=0,state='idle',own=false,sound=true,rate=mem.rate||1,mpc=Voice.MS/rate,heard=0,sub=0,tm=[],query='';
+// the site open in two tabs: take over what the other tab saved, so that neither wipes the other's progress. A station open here keeps its own answers
+addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;const x=mem.x;try{Object.assign(mem,JSON.parse(e.newValue))}catch(e){return}if(xm&&x)mem.x=x;tidy()});
+addEventListener('pagehide',()=>xm&&save());
 // ---------- routes: #home, #g-med (a subject on the home page), #medchest (a chief complaint), #medchest-hx, #medchest-stemi9, #exam (mock exam), #exam-3 (its station 3) ----------
 const secs=c=>c._s||(c._s=c.groups.flatMap(g=>g.s.map(s=>(s.g=g,s)))),key=(c,s)=>`${c.id}-${s[0]}`,isDone=k=>!!mem.done[k];
 const find=r=>{const[a,b]=r.split('-'),c=Book.chapters.find(c=>c.id===a);if(!c)return null;return{c,s:secs(c).find(s=>s[0]===b)||secs(c)[0]}};
 const flat=()=>Book.chapters.flatMap(c=>secs(c).filter(s=>only!=='must'||s[3]==='9').map(s=>({c,s})));
 const near=d=>{const L=flat(),i=L.findIndex(x=>x.c===ch&&x.s===sec);return i<0?null:L[i+d]};
 const paint=g=>{g?document.documentElement.dataset.g=g:delete document.documentElement.dataset.g};
+// r = the address asked for, k = the page it stands for. An address already in the bar is corrected in place, so the back button never returns to it
+const addr=(r,k)=>{const h=location.hash.slice(1);if(h===k)return;if(h===r||!h)try{history.replaceState(null,'','#'+k);return}catch(e){}location.hash=k};
 async function go(r,o={}){
  r=r||'home';clearInterval(xtick);xm=0;if(/^exam(-\d+)?$/.test(r))return xgo(+r.slice(5)||0);
-const cc=!r.includes('-')&&Book.chapters.find(c=>c.id===r);if(cc){route=r;if(location.hash.slice(1)!==r)location.hash=r;halt();toc(false);ch=cc;sec=grp=null;paint(cc.sub.g);page();return}
- const f=find(r);if(!f){const g=r.startsWith('g-')?r.slice(2):'';route=g?r:'home';if(location.hash.slice(1)!==route)location.hash=route;halt();toc(false);ch=sec=null;home(g);return}
- route=key(f.c,f.s);if(location.hash.slice(1)!==route)location.hash=route;if(f.s[3]!=='9')only='';
- halt();toc(false);ch=f.c;sec=f.s;grp=sec.g;paint(ch.sub.g);
+const cc=!r.includes('-')&&Book.chapters.find(c=>c.id===r);if(cc){route=r;addr(r,r);halt();toc(false);ch=cc;sec=grp=null;paint(cc.sub.g);page();return}
+ const f=find(r);if(!f){const g=r.startsWith('g-')&&Book.subs.some(x=>r.slice(2).replace(/\d$/,'')===x.g)?r.slice(2):'';route=g?r:'home';addr(r,route);halt();toc(false);ch=sec=null;home(g);return}
+ route=key(f.c,f.s);addr(r,route);if(f.s[3]!=='9')only='';
+ halt();P=[];cur=-1;hurry=false;toc(false);ch=f.c;sec=f.s;grp=sec.g;paint(ch.sub.g);
  if(!Book.data[ch.id]){$('#main').innerHTML='<p class="msg">กำลังเปิดบทเรียน</p>';try{await load(ch)}catch(e){if(route===key(f.c,f.s))$('#main').innerHTML='<p class="msg">เปิดหัวข้อนี้ไม่ได้ ลองโหลดหน้าใหม่อีกครั้ง</p>';return}if(route!==key(f.c,f.s))return}
  topic(o);
 }
@@ -46,7 +55,7 @@ const drawToc=()=>{const s=ch?ch.sub:null;$('#toc').innerHTML=(s?`<p class="tsub
 const toc=o=>{const t=$('#toc'),was=t.classList.contains('open');t.classList.toggle('open',o);$('#veil').hidden=!o;$('#menu').setAttribute('aria-expanded',o);if(o)(t.querySelector('[aria-current]')||t.querySelector('summary,a'))?.focus();else if(was)$('#menu').focus()};
 $('#menu').onclick=()=>toc(!$('#toc').classList.contains('open'));$('#veil').onclick=()=>toc(false);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#toc').classList.contains('open')){e.preventDefault();toc(false)}});
-document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;e.preventDefault();e.stopPropagation();if(a.dataset.only!=null)only=a.dataset.only;go(a.getAttribute('href').slice(1),{play:a.dataset.play!=null})},true);
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();e.stopPropagation();if(a.dataset.only!=null)only=a.dataset.only;go(a.getAttribute('href').slice(1),{play:a.dataset.play!=null})},true);
 // ---------- home ----------
 const face=c=>`<span class="face">${Art.ico(c.id)}</span>`;
 const row=(c,q)=>{if(q&&!hit(c,null,q))return'';
@@ -103,6 +112,7 @@ function wire(){
   if(i&&$('.lec').classList.contains('hide')&&b&&!b.classList.contains('see')){b.classList.add('see');return}
   if(p.closest('summary')||e.target.closest('a'))return;i===cur&&state==='speaking'?Voice.pause():i===cur&&state==='paused'?Voice.resume():play(i)})})}
 function topic(o){
+ if(hurry){o={...o,play:true};hurry=false}
  const D=Book.data[ch.id],X=Book.pics[ch.sub.g]?.[route],T=X?{...D[sec[0]],views:X.views,text:[...X.text,...D[sec[0]].text]}:D[sec[0]],n=secs(ch).indexOf(sec),pv=near(-1),nx=near(1),st=!grp.t;
  document.title=`${base(ch)}: ${grp.t?grp.t+' ':''}${sec[2]} | Pocket OSCE NL3`;$('#where').textContent=grp.t||sec[1];
  const link=(x,w,cl)=>x?`<a href="#${key(x.c,x.s)}" ${only?`data-only="${only}"`:''} class="${cl}" data-g="${x.c.sub.g}"><small>${w}</small>${x.c!==ch?esc(base(x.c))+': ':''}${x.s.g!==grp&&x.s.g.t?esc(x.s.g.t)+' ':''}${esc(x.s[1])}</a>`:'';
@@ -172,9 +182,9 @@ function xsteps(c,g){
   {c:7,q:'ลองตอบทีละข้อ แล้วแตะคำถามเพื่อดูคำตอบ',key:sec('8'),qa:1}];
  st.forEach(x=>x.t=XC[x.c]);return{door:s3.slice(0,h[0]).filter(l=>l[0]!=='x'),hint:s3.filter(l=>l[0]==='x'),st}}
 async function xgo(n){
- halt();toc(false);ch=sec=grp=null;only='';P=[];cur=-1;want=-1;stopAt=0;xrun=0;paint('exam');const it=n&&mem.x&&mem.x.items[n-1],k=it&&xcase(it);
- if(!k||!k.c||!k.g){route='exam';if(location.hash.slice(1)!=='exam')location.hash='exam';xlist();return}
- route='exam-'+n;if(location.hash.slice(1)!==route)location.hash=route;
+ halt();toc(false);ch=sec=grp=null;only='';P=[];cur=-1;want=-1;stopAt=0;xrun=0;paint('exam');if(mem.x&&!mem.x.items.every(i=>{const k=xcase(i);return k.slot&&k.c&&k.g}))delete mem.x;const it=n&&mem.x&&mem.x.items[n-1],k=it&&xcase(it);
+ if(!k||!k.c||!k.g){route='exam';addr(n?'exam-'+n:'exam',route);xlist();return}
+ route='exam-'+n;addr(route,route);
  if(!Book.data[k.c.id]){$('#main').innerHTML='<p class="msg">กำลังเปิดข้อสอบ</p>';try{await load(k.c)}catch(e){if(route==='exam-'+n)$('#main').innerHTML='<p class="msg">เปิดข้อนี้ไม่ได้ ลองโหลดหน้าใหม่อีกครั้ง</p>';return}if(route!=='exam-'+n)return}
  xm=n;paint(k.slot.g);document.title=`จำลองสอบ ข้อ ${n} | Pocket OSCE NL3`;$('#where').textContent='จำลองสอบ';xst();scrollTo(0,0);drawToc();
  xtick=setInterval(()=>{if(document.hidden||!xrun||xm!==n)return;it.t++;xclock(it);if(it.t%10===0)save()},1000)}
@@ -253,7 +263,9 @@ const bar=()=>{const b=$('#bar');b.hidden=false;b.classList.toggle('lite',!sec&&
 const icon=()=>{const p=state==='speaking';$('#pp svg').innerHTML=p?ICON.pause:ICON.play;$('#pp').setAttribute('aria-label',p?'หยุดชั่วคราว':'เล่น')};
 function halt(){run++;tm.forEach(clearTimeout);if(state!=='idle')Voice.stop();state='idle';icon()}
 const WHY={rate_limited:'ฟังไปเยอะแล้ว ระบบขอพักเสียงสักครู่ กดถัดไปเพื่ออ่านต่อได้',busy:'ไมค์กำลังใช้งานอยู่ ปิดก่อนแล้วกดเล่นใหม่',no_gesture:'แตะเล่นอีกครั้ง',unavailable:'เสียงไม่ออก แตะรูปลำโพงเพื่อดูวิธีแก้',upstream_error:'เสียงสะดุด กดเล่นต่อได้'};
+// a page still being opened has no lines yet: play pressed at that moment is remembered (hurry) and starts as soon as the page is there
 async function play(i){
+ if(!P.length){hurry=true;tell('กำลังเปิดบทเรียน');return}
  const my=++run,here=route;if(Voice.kind==='wait')tell('กำลังเตรียมเสียง');await Voice.ready;if(my!==run)return;
  if(tap()){want=i;mark(i);$('#bar').classList.add('ask');tell('แตะรูปลำโพง 1 ครั้ง แล้วเสียงจะเริ่มเอง');return}
  // a lecture is read to its end; the notes under it are read only when the reader starts inside them
@@ -262,10 +274,10 @@ async function play(i){
  try{for(let j=0;j<L.length;j+=90){await Voice.speak(L.slice(j,j+90),{rate,press:Date.now()-tp<2500});if(my!==run)return}if(!sec){cur=-1;P.forEach(p=>p.classList.remove('on'));tell(xm?'อ่านถึงท้ายหน้าแล้ว':'');return}mem.done[here]=1;mem.at=0;save();const n=near(1);if(n&&(n.c===ch||only))await go(key(n.c,n.s),{play:true,at:0});else{drawToc();cur=-1;P.forEach(p=>p.classList.remove('on'));tell('จบเรื่องนี้แล้ว')}}
  catch(e){if(my!==run)return;state='idle';icon();const c=e?.code;if(c==='not_granted')tell('เสียงอ่านถูกปิดไว้ เปิดได้ที่เมนู Permissions');else if(tap()){want=cur;$('#bar').classList.add('ask');tell()}else{tell(WHY[c]);if(c==='unavailable'&&Voice.kind!=='claude')DeviceVoice.help()}}
 }
-const step=d=>{const i=Math.min(P.length-1,Math.max(0,cur<0?0:cur+d));state==='idle'?mark(i,true):play(i)};
+const step=d=>{if(!P.length)return;const i=Math.min(P.length-1,Math.max(0,cur<0?0:cur+d));state==='idle'?mark(i,true):play(i)};
 $('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);
 $('#pp').onclick=()=>!sec&&!xm?go(where().k,{play:true}):state==='paused'?Voice.resume():state==='speaking'?Voice.pause():play(Math.max(0,cur));
-$('#seek').onchange=e=>{const i=+e.target.value;state==='idle'?mark(i,true):play(i)};
+$('#seek').onchange=e=>{if(!P.length)return;const i=+e.target.value;state==='idle'?mark(i,true):play(i)};
 $('#sp').textContent=rate+'×';$('#sp').onclick=()=>{const r=[1,1.2,1.4,.8],o=rate;rate=r[(r.indexOf(rate)+1)%4];mpc*=o/rate;mem.rate=rate;save();$('#sp').textContent=rate+'×';Voice.setRate(rate)};
 Voice.on.state=s=>{state=s;icon()};
 Voice.on.line=id=>{const i=+id;if(i>=P.length)return;if(cur>=0&&cur!==i&&heard>800)mpc=(mpc+heard/say(cur).length)/2;heard=0;mark(i)};
