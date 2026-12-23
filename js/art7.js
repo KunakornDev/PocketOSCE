@@ -16,7 +16,7 @@ Art.pdbrain=()=>sv(`${p('M300 26C176 18 84 98 86 196C88 258 146 296 212 292C236 
  ${k('snx',p('M350 326C348 298 308 294 303 322C306 350 346 354 350 326Z','#ece6f4')+e(320,316,3.4,3.4,'#120b1a','#120b1a',1)+e(336,332,3.4,3.4,'#120b1a','#120b1a',1)+[0,1,2,3,4].map(i=>e(311+i*7.5,334-(i%2)*16,3.4,3.4,'none','#9b90ad',1.6)).join(''))}
  ${tag(150,50,104,'ปกติ','#1f7a44')}${tag(452,50,132,'Parkinson','#c4122f')}
  ${lab(118,132,'striatum','start',204,152)}${t(220,262,'dopamine','end','class="s"')}${t(382,262,'dopamine น้อย','start','class="s"')}
- ${t(300,396,'substantia nigra','middle','class="s"')}
+ ${t(300,391,'substantia nigra','middle','class="s"')}
  ${k('ok',t(150,96,'ขยับลื่น','middle','style="fill:#1f7a44"'))}${k('res',t(452,96,'ช้า แข็ง สั่น','middle','style="fill:#c4122f"'))}`);
 // ---------- Parkinson: the patient seen from the side (drawn narrow, so that the words stay large on a phone) ----------
 const big=(x,y,s,a,X,Y)=>L(x+(a==='end'?6:-6),y-7,X,Y,O,2.5)+t(x,y,s,a);
@@ -97,7 +97,7 @@ Art.kshift=()=>sv(`${k('blood',r(14,150,150,196,'#f8c9c4',20,'#c4122f',4)+t(89,1
  ${k('thy',chip(288,38,144,'ไทรอยด์เป็นพิษ','#ffb27a')+arr(284,56,268,190,'#c25a00',5))}
  ${k('rest',chip(442,38,144,'พักหลังออกแรง','#bfe3ff')+arr(420,56,292,196,'#2a78c4',5))}
  ${k('weak',r(180,362,328,70,'#fff',14,'#26130f',3)+t(344,390,'กล้ามเนื้อกระตุ้นไม่ติด','middle')+t(344,418,'อ่อนแรงสองข้าง ไม่ชา','middle','class="s"'))}
- ${k('back',p('M262 300C240 340 200 352 168 320','none','#7b34d8',5,'stroke-dasharray="7 8"')+arr(180,332,164,314,'#7b34d8',5)+t(84,412,'หายแล้ว K','middle','class="s" style="fill:#5a22a8"')+t(84,434,'ไหลกลับออกมา','middle','class="s" style="fill:#5a22a8"'))}`,'0 0 520 440');
+ ${k('back',p('M262 300C240 340 200 352 168 320','none','#7b34d8',5,'stroke-dasharray="7 8"')+arr(180,332,164,314,'#7b34d8',5)+t(84,408,'หายแล้ว K','middle','class="s" style="fill:#5a22a8"')+t(84,429,'ไหลกลับออกมา','middle','class="s" style="fill:#5a22a8"'))}`,'0 0 520 440');
 // ---------- EKG: normal beat against the beat of low potassium ----------
 const beat=(x,y,o)=>{const{st=0,tt=22,u=0}=o;return`M${x} ${y}h14q9 -13 18 0h12l5 5l9 -62l9 74l6 -${17-st}h${st?18:14}q${st?10:14} -${tt*2} ${st?24:28} ${st?-st+2:0}${u?`q10 6 16 ${0}q12 -${u*2} 24 0`:'h20'}h${u?10:24}`};
 Art.ekgk=()=>sv(`${[60,250].map(y=>r(10,y,500,150,'#fff8f2',14,'#f0c9b0',2)+[0,1,2,3,4,5,6,7,8,9,10,11].map(i=>p(`M${40+i*40} ${y+6}v138`,'none','#f6ddca',1.5)).join('')+[0,1,2].map(i=>p(`M16 ${y+38+i*38}h488`,'none','#f6ddca',1.5)).join('')).join('')}

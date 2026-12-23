@@ -9,8 +9,14 @@ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,KEY='pocketosce
 const ICON={exam:'<path d="M8 2h8v3h3v17H5V5h3zM10 4v2h4V4zM8 10v2h8v-2zM8 14v2h8v-2zM8 18v2h5v-2z"/>',play:'<path d="M8 5l11 7-11 7z"/>',pause:'<path d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/>'},tick='<span class="dot"><svg viewBox="0 0 24 24"><path d="M5 13l4 4 10-10"/></svg></span>';
 // the mock exam's own mark: a stopwatch inside a ring of ten stations; the hand passes one station a second
 const XI=(z=64)=>`<svg class="xi" viewBox="0 0 64 64" width="${z}" height="${z}" aria-hidden="true">${[...Array(10)].map((_,i)=>{const a=(i*36-72)*Math.PI/180;return`<circle class="xd${i}" cx="${(32+27*Math.cos(a)).toFixed(1)}" cy="${(35+27*Math.sin(a)).toFixed(1)}" r="3.5"/>`}).join('')}<rect class="cr" x="28.500" y="8.500" width="7" height="9" rx="2.500"/><circle class="fc" cx="32" cy="35" r="17.500"/><path class="tk" d="M32 22.500v3.500M44.500 35H41M32 47.500V44M19.500 35H23"/><path class="hd" d="M32 35V24.500"/><circle class="pv" cx="32" cy="35" r="2.800"/></svg>`;
-let mem={done:{},last:'',at:0,rate:1,hide:0,voice:'auto',off:0};try{mem={...mem,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){}
+// what this reader has done. Saved data can be old or damaged, so every field is checked before it is used
+const isObj=x=>!!x&&typeof x==='object'&&!Array.isArray(x),stored=t=>{try{const m=JSON.parse(t||'{}');return isObj(m)?m:{}}catch(e){return{}}};
+let mem={done:{},last:'',at:0,rate:1,hide:0,voice:'auto',off:0};try{mem={...mem,...stored(localStorage.getItem(KEY))}}catch(e){}
+if(!isObj(mem.done))mem.done={};if(typeof mem.last!=='string')mem.last='';mem.at=Math.max(0,+mem.at||0);if(![1,1.2,1.4,.8].includes(mem.rate))mem.rate=1;if(!Array.isArray(mem.xh))delete mem.xh;if(mem.xt!=null&&!(mem.xt>=0))delete mem.xt;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(mem))}catch(e){}};
+// the same site open in another tab: keep what was done there, and the exam paper unless this tab is the one working on it
+addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;const m=stored(e.newValue);if(isObj(m.done))Object.assign(mem.done,m.done);if(!/^exam/.test(route))['x','xh','xt'].forEach(k=>{if(k in m)mem[k]=m[k]})});
+let opening=null; // a lesson being downloaded; play = the reader already pressed play
 let route='',ch=null,sec=null,grp=null,only='',P=[],cur=-1,stopAt=0,want=-1,run=0,tp=0,xm=0,xtick=0,state='idle',own=false,sound=true,rate=mem.rate||1,mpc=Voice.MS/rate,heard=0,sub=0,tm=[],query='';
 // ---------- routes: #home, #g-med (a subject on the home page), #medchest (a chief complaint), #medchest-hx, #medchest-stemi9, #exam (mock exam), #exam-3 (its station 3) ----------
 const secs=c=>c._s||(c._s=c.groups.flatMap(g=>g.s.map(s=>(s.g=g,s)))),key=(c,s)=>`${c.id}-${s[0]}`,isDone=k=>!!mem.done[k];
@@ -18,18 +24,23 @@ const find=r=>{const[a,b]=r.split('-'),c=Book.chapters.find(c=>c.id===a);if(!c)r
 const flat=()=>Book.chapters.flatMap(c=>secs(c).filter(s=>only!=='must'||s[3]==='9').map(s=>({c,s})));
 const near=d=>{const L=flat(),i=L.findIndex(x=>x.c===ch&&x.s===sec);return i<0?null:L[i+d]};
 const paint=g=>{g?document.documentElement.dataset.g=g:delete document.documentElement.dataset.g};
+// puts the page's own name in the address bar. An address that turned out to be another page is replaced, not added, so the back button never lands on it again
+const addr=(asked,to)=>{const h=location.hash.slice(1);if(h===to)return;if(h===asked||!h)history.replaceState(null,'','#'+to);else location.hash=to};
+// a page that could not be downloaded: say so and offer another try
+const sorry=again=>{$('#main').innerHTML='<p class="msg">เปิดหน้านี้ไม่ได้ เช็กอินเทอร์เน็ตแล้วลองอีกครั้ง<button type="button" class="xb">ลองอีกครั้ง</button></p>';$('.msg button').onclick=again};
 async function go(r,o={}){
  r=r||'home';clearInterval(xtick);xm=0;if(/^exam(-\d+)?$/.test(r))return xgo(+r.slice(5)||0);
-const cc=!r.includes('-')&&Book.chapters.find(c=>c.id===r);if(cc){route=r;if(location.hash.slice(1)!==r)location.hash=r;halt();toc(false);ch=cc;sec=grp=null;paint(cc.sub.g);page();return}
- const f=find(r);if(!f){const g=r.startsWith('g-')?r.slice(2):'';route=g?r:'home';if(location.hash.slice(1)!==route)location.hash=route;halt();toc(false);ch=sec=null;home(g);return}
- route=key(f.c,f.s);if(location.hash.slice(1)!==route)location.hash=route;if(f.s[3]!=='9')only='';
+const cc=!r.includes('-')&&Book.chapters.find(c=>c.id===r);if(cc){route=r;addr(r,r);halt();toc(false);ch=cc;sec=grp=null;paint(cc.sub.g);page();return}
+ const f=find(r);if(!f){const g=r.startsWith('g-')?r.slice(2):'';route=Book.subs.some(x=>x.g===g||x.parts&&x.parts.some((_,i)=>x.g+(i+1)===g))?r:'home';addr(r,route);halt();toc(false);ch=sec=null;home(g);return}
+ route=key(f.c,f.s);addr(r,route);if(f.s[3]!=='9')only='';
  halt();toc(false);ch=f.c;sec=f.s;grp=sec.g;paint(ch.sub.g);
- if(!Book.data[ch.id]){$('#main').innerHTML='<p class="msg">กำลังเปิดบทเรียน</p>';try{await load(ch)}catch(e){if(route===key(f.c,f.s))$('#main').innerHTML='<p class="msg">เปิดหัวข้อนี้ไม่ได้ ลองโหลดหน้าใหม่อีกครั้ง</p>';return}if(route!==key(f.c,f.s))return}
- topic(o);
+ if(!Book.data[ch.id]){P=[];cur=-1;const w=opening={};$('#main').innerHTML='<p class="msg">กำลังเปิดบทเรียน</p>';try{await load(ch)}catch(e){if(route===key(f.c,f.s))sorry(()=>go(route,o));return}if(route!==key(f.c,f.s))return;opening=null;if(w.play)o={...o,play:true}}
+ opening=null;topic(o);
 }
 const file=(u,ok)=>new Promise((y,n)=>{const s=document.createElement('script');s.src=u;s.onload=()=>ok()?y():n();s.onerror=n;document.body.append(s)});
+const fetchFile=(u,ok)=>file(u,ok).catch(()=>new Promise(y=>setTimeout(y,900)).then(()=>file(u+'?again',ok))); // one more try on a weak connection
 // text of the chief complaint, and once per subject its pictures (the lesson still opens if they are missing)
-const load=c=>Promise.all([file(`ch/${c.id}.js`,()=>Book.data[c.id]),Book.pics[c.sub.g]||file(`gx/${c.sub.g}.js`,()=>Book.pics[c.sub.g]).catch(()=>{})]);
+const load=c=>Promise.all([fetchFile(`ch/${c.id}.js`,()=>Book.data[c.id]),Book.pics[c.sub.g]||fetchFile(`gx/${c.sub.g}.js`,()=>Book.pics[c.sub.g]).catch(()=>{})]);
 addEventListener('hashchange',()=>{const r=location.hash.slice(1)||'home';if(r!==route)go(r)});
 // ---------- contents ----------
 const item=c=>s=>{const k=key(c,s);return`<li><a href="#${k}" class="${isDone(k)?'done':''}" ${k===route?'aria-current="page"':''}>${tick}<span>${s[3]&&s[3]!=='+'?`<b>${esc(s[3])}</b> `:''}${esc(s[1])}</span></a></li>`};
@@ -46,7 +57,7 @@ const drawToc=()=>{const s=ch?ch.sub:null;$('#toc').innerHTML=(s?`<p class="tsub
 const toc=o=>{const t=$('#toc'),was=t.classList.contains('open');t.classList.toggle('open',o);$('#veil').hidden=!o;$('#menu').setAttribute('aria-expanded',o);if(o)(t.querySelector('[aria-current]')||t.querySelector('summary,a'))?.focus();else if(was)$('#menu').focus()};
 $('#menu').onclick=()=>toc(!$('#toc').classList.contains('open'));$('#veil').onclick=()=>toc(false);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#toc').classList.contains('open')){e.preventDefault();toc(false)}});
-document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;e.preventDefault();e.stopPropagation();if(a.dataset.only!=null)only=a.dataset.only;go(a.getAttribute('href').slice(1),{play:a.dataset.play!=null})},true);
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();e.stopPropagation();if(a.dataset.only!=null)only=a.dataset.only;go(a.getAttribute('href').slice(1),{play:a.dataset.play!=null})},true);
 // ---------- home ----------
 const face=c=>`<span class="face">${Art.ico(c.id)}</span>`;
 const row=(c,q)=>{if(q&&!hit(c,null,q))return'';
@@ -69,7 +80,7 @@ function home(g){
  <section class="list"><h2>สารบัญ</h2><p class="count">${Book.chapters.length-1} chief complaint เรียงจากออกมากไปน้อย นับรวมปี 2020–2025</p><input type="search" id="find" placeholder="ค้นหาอาการหรือชื่อโรค" aria-label="ค้นหาอาการหรือชื่อโรค">
  <div id="chaps">${list(query)}</div></section>`;
  const i=$('#find');i.value=query;i.oninput=()=>{query=i.value.trim().toLowerCase();$('#chaps').innerHTML=list(query)};
- drawToc();bar();const t=g&&$('#s-'+g);if(t){t.scrollIntoView({behavior:'auto',block:'start'})}else scrollTo(0,0);
+ drawToc();bar();const t=g&&$('#s-'+g);if(t){const go=()=>t.scrollIntoView({behavior:'auto',block:'start'});go();const y=scrollY;document.fonts?.ready.then(()=>{if(t.isConnected&&Math.abs(scrollY-y)<2)go()})}else scrollTo(0,0);
 }
 // ---------- one chief complaint: the same patient first, then the diseases it can be ----------
 function page(){
@@ -103,7 +114,8 @@ function wire(){
   if(i&&$('.lec').classList.contains('hide')&&b&&!b.classList.contains('see')){b.classList.add('see');return}
   if(p.closest('summary')||e.target.closest('a'))return;i===cur&&state==='speaking'?Voice.pause():i===cur&&state==='paused'?Voice.resume():play(i)})})}
 function topic(o){
- const D=Book.data[ch.id],X=Book.pics[ch.sub.g]?.[route],T=X?{...D[sec[0]],views:X.views,text:[...X.text,...D[sec[0]].text]}:D[sec[0]],n=secs(ch).indexOf(sec),pv=near(-1),nx=near(1),st=!grp.t;
+ const D=Book.data[ch.id],X=Book.pics[ch.sub.g]?.[route],T=X?{...D[sec[0]],views:X.views,text:[...X.text,...(D[sec[0]]?.text||[])]}:D[sec[0]],n=secs(ch).indexOf(sec),pv=near(-1),nx=near(1),st=!grp.t;
+ if(!T||!T.text.length){const r=route;P=[];sorry(()=>go(r,o));return} // its text did not arrive
  document.title=`${base(ch)}: ${grp.t?grp.t+' ':''}${sec[2]} | Pocket OSCE NL3`;$('#where').textContent=grp.t||sec[1];
  const link=(x,w,cl)=>x?`<a href="#${key(x.c,x.s)}" ${only?`data-only="${only}"`:''} class="${cl}" data-g="${x.c.sub.g}"><small>${w}</small>${x.c!==ch?esc(base(x.c))+': ':''}${x.s.g!==grp&&x.s.g.t?esc(x.s.g.t)+' ':''}${esc(x.s[1])}</a>`:'';
  const ni=T.text.findIndex(l=>l[0]==='N'),H=T.text.map(line),text=ni<0?H.join(''):H.slice(0,ni).join('')+`<div class="nt">${H.slice(ni).join('')}</div>`;
@@ -119,7 +131,7 @@ function topic(o){
  if(T.views)Stage.build($('.stage'),T.views);
  wire();stopAt=ni<0?0:P.indexOf($('.nh s'));
  $$('.fz').forEach(b=>b.onclick=()=>zoom(b.querySelector('img')));
- const at=o.at??(route===mem.last?Math.min(mem.at||0,P.length-1):0);mem.last=route;save();
+ const at=o.at??(route===mem.last?Math.min(mem.at||0,P.length-1):0);mem.last=route;mem.at=Math.max(0,at);save();
  bar();$('#seek').max=Math.max(1,P.length-1);$('#seek').value=0;cur=-1;$$('.on',$('.topic')).forEach(e=>e.closest('.stage')||e.classList.remove('on'));scrollTo(0,0);drawToc();$$('.jump [aria-current]').forEach(e=>{const j=e.parentElement;j.scrollLeft=e.offsetLeft-j.offsetLeft-(j.clientWidth-e.offsetWidth)/2});scrollTo(0,0);
  if(at>0&&!o.play){cur=at;$('#seek').value=at}tell();if(o.play)play(Math.max(0,at));
 }
@@ -173,9 +185,9 @@ function xsteps(c,g){
  st.forEach(x=>x.t=XC[x.c]);return{door:s3.slice(0,h[0]).filter(l=>l[0]!=='x'),hint:s3.filter(l=>l[0]==='x'),st}}
 async function xgo(n){
  halt();toc(false);ch=sec=grp=null;only='';P=[];cur=-1;want=-1;stopAt=0;xrun=0;paint('exam');const it=n&&mem.x&&mem.x.items[n-1],k=it&&xcase(it);
- if(!k||!k.c||!k.g){route='exam';if(location.hash.slice(1)!=='exam')location.hash='exam';xlist();return}
- route='exam-'+n;if(location.hash.slice(1)!==route)location.hash=route;
- if(!Book.data[k.c.id]){$('#main').innerHTML='<p class="msg">กำลังเปิดข้อสอบ</p>';try{await load(k.c)}catch(e){if(route==='exam-'+n)$('#main').innerHTML='<p class="msg">เปิดข้อนี้ไม่ได้ ลองโหลดหน้าใหม่อีกครั้ง</p>';return}if(route!=='exam-'+n)return}
+ if(!k||!k.c||!k.g){route='exam';addr(n?'exam-'+n:'exam','exam');xlist();return}
+ route='exam-'+n;addr(route,route);
+ if(!Book.data[k.c.id]){$('#main').innerHTML='<p class="msg">กำลังเปิดข้อสอบ</p>';try{await load(k.c)}catch(e){if(route==='exam-'+n)sorry(()=>xgo(n));return}if(route!=='exam-'+n)return}
  xm=n;paint(k.slot.g);document.title=`จำลองสอบ ข้อ ${n} | Pocket OSCE NL3`;$('#where').textContent='จำลองสอบ';xst();scrollTo(0,0);drawToc();
  xtick=setInterval(()=>{if(document.hidden||!xrun||xm!==n)return;it.t++;xclock(it);if(it.t%10===0)save()},1000)}
 // the countdown of a station: a bar that empties, amber in its last fifth, red when the time is up (the station stays open)
@@ -245,8 +257,9 @@ function mark(i,quiet){
  const d=P[i].closest('details');if(d&&!d.open&&!P[i].closest('summary'))d.open=true;P[i].closest('.b,.n,li,.rv,.tb section')?.classList.add('see');
  if(quiet)cues(i).forEach((c,k)=>k&&tm.push(setTimeout(()=>show(i,k),k*1300)));
  if(!i){scrollTo({top:0,behavior:calm?'auto':'smooth'});return}
- const s=stage(),wide=innerWidth>=860,off=s&&!wide?52+s.offsetHeight+10:70,r=P[i].getBoundingClientRect(),low=innerHeight-$('#bar').offsetHeight-8;
- if(r.top<off||r.bottom>low){let y=r.top-off-10;if(s&&wide)y=Math.min(y,s.parentElement.getBoundingClientRect().bottom-s.offsetHeight-66);scrollTo({top:scrollY+y,behavior:calm?'auto':'smooth'})}
+ const s=stage(),side=matchMedia('(min-width:560px) and (max-height:520px)').matches,wide=side||innerWidth>=860,off=side?14:s&&!wide?52+s.offsetHeight+10:70,r=P[i].getBoundingClientRect(),low=innerHeight-$('#bar').offsetHeight-8;
+ const t=side&&s?s.getBoundingClientRect().top-8:0; // held sideways: how far the picture is from its place
+ if(r.top<off||r.bottom>low||t>0){let y=r.top-off-10;if(t>0&&r.top-t>=off&&r.bottom-t<=low)y=t;if(s&&wide)y=Math.min(y,s.parentElement.getBoundingClientRect().bottom-s.offsetHeight-(side?8:66));scrollTo({top:scrollY+y,behavior:calm?'auto':'smooth'})}
 }
 // the player is on every page: on a lesson it reads the lesson, anywhere else it starts or continues one
 const bar=()=>{const b=$('#bar');b.hidden=false;b.classList.toggle('lite',!sec&&!xm);b.classList.remove('ask');if(!sec)tell()};
@@ -254,6 +267,7 @@ const icon=()=>{const p=state==='speaking';$('#pp svg').innerHTML=p?ICON.pause:I
 function halt(){run++;tm.forEach(clearTimeout);if(state!=='idle')Voice.stop();state='idle';icon()}
 const WHY={rate_limited:'ฟังไปเยอะแล้ว ระบบขอพักเสียงสักครู่ กดถัดไปเพื่ออ่านต่อได้',busy:'ไมค์กำลังใช้งานอยู่ ปิดก่อนแล้วกดเล่นใหม่',no_gesture:'แตะเล่นอีกครั้ง',unavailable:'เสียงไม่ออก แตะรูปลำโพงเพื่อดูวิธีแก้',upstream_error:'เสียงสะดุด กดเล่นต่อได้'};
 async function play(i){
+ if(!P.length){if(opening){opening.play=true;tell('กำลังเปิดบทเรียน')}return}
  const my=++run,here=route;if(Voice.kind==='wait')tell('กำลังเตรียมเสียง');await Voice.ready;if(my!==run)return;
  if(tap()){want=i;mark(i);$('#bar').classList.add('ask');tell('แตะรูปลำโพง 1 ครั้ง แล้วเสียงจะเริ่มเอง');return}
  // a lecture is read to its end; the notes under it are read only when the reader starts inside them
@@ -262,10 +276,10 @@ async function play(i){
  try{for(let j=0;j<L.length;j+=90){await Voice.speak(L.slice(j,j+90),{rate,press:Date.now()-tp<2500});if(my!==run)return}if(!sec){cur=-1;P.forEach(p=>p.classList.remove('on'));tell(xm?'อ่านถึงท้ายหน้าแล้ว':'');return}mem.done[here]=1;mem.at=0;save();const n=near(1);if(n&&(n.c===ch||only))await go(key(n.c,n.s),{play:true,at:0});else{drawToc();cur=-1;P.forEach(p=>p.classList.remove('on'));tell('จบเรื่องนี้แล้ว')}}
  catch(e){if(my!==run)return;state='idle';icon();const c=e?.code;if(c==='not_granted')tell('เสียงอ่านถูกปิดไว้ เปิดได้ที่เมนู Permissions');else if(tap()){want=cur;$('#bar').classList.add('ask');tell()}else{tell(WHY[c]);if(c==='unavailable'&&Voice.kind!=='claude')DeviceVoice.help()}}
 }
-const step=d=>{const i=Math.min(P.length-1,Math.max(0,cur<0?0:cur+d));state==='idle'?mark(i,true):play(i)};
+const step=d=>{if(!P.length)return;const i=Math.min(P.length-1,Math.max(0,cur<0?0:cur+d));state==='idle'?mark(i,true):play(i)};
 $('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);
 $('#pp').onclick=()=>!sec&&!xm?go(where().k,{play:true}):state==='paused'?Voice.resume():state==='speaking'?Voice.pause():play(Math.max(0,cur));
-$('#seek').onchange=e=>{const i=+e.target.value;state==='idle'?mark(i,true):play(i)};
+$('#seek').onchange=e=>{const i=Math.min(P.length-1,+e.target.value);if(i<0)return;state==='idle'?mark(i,true):play(i)};
 $('#sp').textContent=rate+'×';$('#sp').onclick=()=>{const r=[1,1.2,1.4,.8],o=rate;rate=r[(r.indexOf(rate)+1)%4];mpc*=o/rate;mem.rate=rate;save();$('#sp').textContent=rate+'×';Voice.setRate(rate)};
 Voice.on.state=s=>{state=s;icon()};
 Voice.on.line=id=>{const i=+id;if(i>=P.length)return;if(cur>=0&&cur!==i&&heard>800)mpc=(mpc+heard/say(cur).length)/2;heard=0;mark(i)};
@@ -280,5 +294,7 @@ const slot=async()=>{const s=$('#slot');s.hidden=false;own=await Voice.button(s)
 Voice.prefer(mem.voice);if(mem.off&&Date.now()-mem.off<6048e5)Voice.deny(mem.off);Voice.ready.then(()=>{if(state==='idle')tell();drawVoice()});Voice.settled.then(slot);
 // tapping a part of a picture starts the sentence that talks about it; a tab does the same while the voice is reading
 Stage.pick=c=>{const tab=c.endsWith(':');if(tab&&state==='idle')return;const i=P.findIndex((p,k)=>k&&(p.dataset.c||'').split('|').some(x=>tab?x.startsWith(c):x===c));if(i>0&&i!==cur)play(i)};
-return{start(){go(location.hash.slice(1)||'home')},exam:{slots:XS,pool:xpool,steps:xsteps,load,pick:xpick}}
+// an exam paper from an older edition whose cases are gone cannot be opened: start afresh
+const paperOK=X=>{try{return Array.isArray(X.items)&&X.items.length>0&&X.items.every(i=>{const k=xcase(i);return isObj(i.a)&&isObj(i.r)&&k.slot&&k.c&&k.g})}catch(e){return false}};
+return{start(){if(mem.x&&!paperOK(mem.x))delete mem.x;go(location.hash.slice(1)||'home')},exam:{slots:XS,pool:xpool,steps:xsteps,load,pick:xpick}}
 })();
