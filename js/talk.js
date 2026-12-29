@@ -1,5 +1,5 @@
 // Turns one spoken unit of the book into words for the voice. The text on screen is not changed.
-// Talk.unit(innerHTML) -> {t: words, lang: 'th' | 'en'}.  A unit with no Thai letter is read by the English voice in English words;
+// Talk.unit(innerHTML) -> {t: words, lang: 'th' | 'en', one: the words when the Thai voice reads all of it}.  A unit with no Thai letter is read by the English voice in English words;
 // any other unit is read in Thai: symbols, units, prescription short forms and letter abbreviations become Thai words.
 // The markup carries meaning: <i>(disease)</i> = "think of", <b>label:</b> = a label, <q>|</q> = the next item, <small> = a source (not read).
 const Talk=(()=>{
@@ -31,9 +31,9 @@ const W={GERD:'เกิร์ด',STEMI:'สเตมี',NSTEMI:'เอ็น�
  'OB-GYN':'สูตินรีเวช','BI-RADS':'ไบแรดส์','rt-PA':'อาร์ทีพีเอ',tPA:'ทีพีเอ',aPTT:'เอพีทีที',hCG:'เอชซีจี',eGFR:'อีจีเอฟอาร์',dT:'ดีที',aP:'เอพี',Tdap:'ทีแด็ป',Xpert:'เอกซ์เปิร์ต',
  SpO2:'ออกซิเจนปลายนิ้ว',HbA1c:'ฮีโมโกลบินเอวันซี',Hb:'ฮีโมโกลบิน',Hct:'ฮีมาโทคริต',Plt:'เกล็ดเลือด',Cr:'ครีเอตินีน',CrCl:'ครีเอตินีนเคลียแรนซ์',Na:'โซเดียม',Cl:'คลอไรด์',HCO3:'ไบคาร์บอเนต',Ca:'แคลเซียม',Mg:'แมกนีเซียม',PO4:'ฟอสเฟต',NaCl:'โซเดียมคลอไรด์',KCl:'เคซีแอล',MgSO4:'แมกนีเซียมซัลเฟต',O2:'ออกซิเจน',CO2:'คาร์บอนไดออกไซด์',PaO2:'พีเอโอทู',PaCO2:'พีเอซีโอทู',FiO2:'เอฟไอโอทู',pH:'พีเอช',
  IgM:'ไอจีเอ็ม',IgG:'ไอจีจี',IgA:'ไอจีเอ',IgE:'ไอจีอี',HBsAg:'เอชบีเอสแอนติเจน',HBeAg:'เอชบีอีแอนติเจน',HBs:'เอชบีเอส',HBc:'เอชบีซี',TRAb:'ทีแร็บ',LCx:'แอลซีเอกซ์',GnRH:'จีเอ็นอาร์เอช',TnT:'โทรโปนินที',TnI:'โทรโปนินไอ',HbH:'ฮีโมโกลบินเอช',HbE:'ฮีโมโกลบินอี',DTaP:'ดีแทป',QTc:'คิวทีซี',FT4:'ฟรีทีโฟร์',FT3:'ฟรีทีทรี',T4:'ทีโฟร์',T3:'ทีทรี',B12:'บีสิบสอง',B6:'บีหก',B1:'บีหนึ่ง',CD4:'ซีดีโฟร์',G6PD:'จีซิกซ์พีดี',HER2:'เฮอร์ทู',FEV1:'เอฟอีวีวัน',aVF:'เอวีเอฟ',aVL:'เอวีแอล',aVR:'เอวีอาร์',EV71:'อีวีเจ็ดสิบเอ็ด',H1N1:'เอชวันเอ็นวัน',H3N2:'เอชสามเอ็นสอง',N95:'เอ็นเก้าสิบห้า',TG18:'โตเกียวไกด์ไลน์สิบแปด',ABCD2:'เอบีซีดีทู',mRS:'เอ็มอาร์เอส'};
-// Outside Claude two voices read one line (js/device-voice.js), so abbreviations stay in English letters for the English voice there. WE = said as English words
+// Outside Claude two voices can read one line (js/device-voice.js), so abbreviations stay in English letters for the English voice there. WE = said as English words.
+// When one voice reads the whole line (Claude's, or the device's Thai voice without breaks) they are written the way Thai doctors say them.
 const MIX=!(typeof self!=='undefined'&&self.claude?.use),WE={US:'ultrasound',CXR:'chest X-ray',Plt:'platelet',Hb:'hemoglobin',Hct:'hematocrit',Cr:'creatinine',CrCl:'creatinine clearance',Na:'sodium',Cl:'chloride',HCO3:'bicarbonate',Ca:'calcium',Mg:'magnesium',PO4:'phosphate',NaCl:'sodium chloride',MgSO4:'magnesium sulfate',O2:'oxygen',SpO2:'oxygen saturation',TnT:'troponin T',TnI:'troponin I',HbH:'hemoglobin H',HbE:'hemoglobin E',FT4:'free T4',FT3:'free T3',TG18:'Tokyo guidelines 18','OB-GYN':'O B G Y N',NURSE:'NURSE'};
-const mx=(en,th)=>MIX?en:th;
 const wr=new RegExp(`(?<![A-Za-z0-9])(${Object.keys(W).sort((a,b)=>b.length-a.length).join('|')})(?![A-Za-z0-9])`,'g');
 const spell=w=>w.replace(/[A-Z]/g,c=>LN[c]).replace(/([ก-๙])(\d)/g,'$1 $2').replace(/(\d)([ก-๙])/g,'$1 $2');
 // ---------- the markup ----------
@@ -48,7 +48,7 @@ const pre=h=>ent(String(h||'')
  .replace(srcP,' ').replace(/\(\s*(?:19|20)\d\d\/\d\s*\)/g,' ').replace(/\(โพย:\s*/g,'(ในโพย ').replace(/\(โพย\s+/g,'(')
  .replace(/★{3,}/g,' ✪ ').replace(/★+/g,' ').replace(/[①-⑨]/g,c=>' '+(c.charCodeAt(0)-0x245f)+' ').replace(/[“”"]/g,' ').replace(/[\[\]{}*_]/g,' ');
 // ---------- Thai ----------
-const RT=[
+const rules=MIX=>{const mx=(en,th)=>MIX?en:th;return[
  [/✪/g,' อันดับแรก ⁞ '],[/\.{3,}|…/g,' '],[/[‘]/g,' '],[/^\s*([A-Z]) (?=[ก-๙])/,'$1 ⁞ '],
  [/\bU\s*=\s*U\b/g,mx('U equals U','ยูเท่ากับยู')],[/\bNa[-\/]K ATPase/g,mx('sodium potassium A T P ace','โซเดียมโพแทสเซียมเอทีพีเอส')],[/\bNa[-\/]K(?= pump)/g,mx('sodium potassium','โซเดียมโพแทสเซียม')],[/\bsp\.\s?gr\.?/g,'specific gravity'],[/\bhs-(?=troponin|cTn|Tn|CRP)/g,'high sensitivity '],[/\bG\/M\b/g,mx('group and match','กรุ๊ปแมตช์เลือด')],[/\bH\/C\b/g,mx('hemoculture','ฮีโมคัลเจอร์')],[/\bC\/D\b/g,'cup to disc'],[/\bAg\/Ab\b/g,mx('antigen antibody','แอนติเจนแอนติบอดี')],
  [/\b1st\b/g,'first'],[/\b2nd\b/g,'second'],[/\b3rd\b/g,'third'],[/\b4th\b/g,'fourth'],[/\b5th\b/g,'fifth'],
@@ -87,8 +87,9 @@ const RT=[
  // letters
  [/(?<![A-Za-z0-9])(\d)(HRZE|HRE|HR|HP|H|R)(?![A-Za-z0-9])/g,(m,n,x)=>`${mx(x,spell(x))} ${n} เดือน `],[/(?<![A-Za-z0-9])3TC(?![A-Za-z0-9])/g,mx('3TC','สามทีซี')],[/(?<![A-Za-z0-9])II([abc])(?![A-Za-z0-9])/g,(m,x)=>mx(` 2${x} `,` 2 ${LN[x.toUpperCase()]} `)],[/(?<![A-Za-z0-9])I([ab])(?![A-Za-z0-9])/g,(m,x)=>mx(` 1${x} `,` 1 ${LN[x.toUpperCase()]} `)],[/(\d)Q(?![A-Za-z0-9])/g,mx('$1Q','$1 คิว')],[/(\d)G(?![A-Za-z0-9])/g,'$1 เกจ'],[/(\d)\s*−(?!\s*\d)/g,'$1 ลบ '],
  [wr,m=>mx(WE[m]||m,W[m])],[/(?<![A-Za-z0-9])(VIII|VII|VI|III|II|IX|XII|XI)(?![A-Za-z0-9])/g,m=>` ${ROM[m]} `],...(MIX?[]:[[/(?<![A-Za-z0-9])[A-Z]+\d+[A-Z0-9]*(?![A-Za-z])/g,spell],[/(?<![A-Za-z0-9])[A-Z]{2,6}s?(?![A-Za-z])/g,m=>spell(m.replace(/s$/,''))],[/(?<![A-Za-z0-9’'.-])[A-Z](?![A-Za-z0-9’'-])(?!\.[a-z])/g,m=>LN[m]]]),
- [/([ก-๙])\.\s(?=[a-z])/g,'$1 '],[/\s+/g,' '],[/\s+,/g,','],[/(,\s*){2,}/g,', '],[/^[\s,.]+|[\s,]+$/g,'']];
-const thai=s=>RT.reduce((x,[a,b])=>x.replace(a,b),deRom(s).replace(/กลไก\s*[⁞:]\s*([^¦]*)/,(m,x)=>'กลไก ⁞ '+x.replace(/\s*→\s*/g,' ทำให้ ')));
+ [/([ก-๙])\.\s(?=[a-z])/g,'$1 '],[/\s+/g,' '],[/\s+,/g,','],[/(,\s*){2,}/g,', '],[/^[\s,.]+|[\s,]+$/g,'']]};
+const RT=rules(MIX),R1=MIX?rules(false):RT;
+const thai=(s,R=RT)=>R.reduce((x,[a,b])=>x.replace(a,b),deRom(s).replace(/กลไก\s*[⁞:]\s*([^¦]*)/,(m,x)=>'กลไก ⁞ '+x.replace(/\s*→\s*/g,' ทำให้ ')));
 // ---------- English ----------
 const pl=(n,w)=>+String(n).replace(/,/g,'')===1&&one[w]?one[w]:w;
 const RE=[
@@ -119,7 +120,7 @@ const RE=[
  [/\s+/g,' '],[/\s+([,;:.])/g,'$1'],[/([,;:]\s*){2,}/g,(m)=>m.includes(';')?'; ':m.includes(':')?': ':', '],[/^[\s,;:.]+|[\s,;:]+$/g,'']];
 const eng=s=>RE.reduce((x,[a,b])=>x.replace(a,b),deRom(s));
 const isThai=s=>/[ก-๙]/.test(s);
-const unit=h=>{const s=pre(h),th=isThai(s);return{t:th?thai(s):eng(s),lang:th?'th':'en'}};
-const f=t=>thai(pre(String(t||'').replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))));
-f.unit=unit;return f})();
+const unit=h=>{const s=pre(h),th=isThai(s);return{t:th?thai(s):eng(s),lang:th?'th':'en',get one(){const t=thai(s,R1);Object.defineProperty(this,'one',{value:t});return t}}};
+const plain=t=>pre(String(t||'').replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))),f=t=>thai(plain(t));
+f.one=t=>thai(plain(t),R1);f.unit=unit;return f})();
 if(typeof module!=='undefined')module.exports=Talk;

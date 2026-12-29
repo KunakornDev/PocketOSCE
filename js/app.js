@@ -11,8 +11,8 @@ const ICON={exam:'<path d="M8 2h8v3h3v17H5V5h3zM10 4v2h4V4zM8 10v2h8v-2zM8 14v2h
 const XI=(z=64)=>`<svg class="xi" viewBox="0 0 64 64" width="${z}" height="${z}" aria-hidden="true">${[...Array(10)].map((_,i)=>{const a=(i*36-72)*Math.PI/180;return`<circle class="xd${i}" cx="${(32+27*Math.cos(a)).toFixed(1)}" cy="${(35+27*Math.sin(a)).toFixed(1)}" r="3.5"/>`}).join('')}<rect class="cr" x="28.500" y="8.500" width="7" height="9" rx="2.500"/><circle class="fc" cx="32" cy="35" r="17.500"/><path class="tk" d="M32 22.500v3.500M44.500 35H41M32 47.500V44M19.500 35H23"/><path class="hd" d="M32 35V24.500"/><circle class="pv" cx="32" cy="35" r="2.800"/></svg>`;
 // what this reader has done. Saved data can be old or damaged, so every field is checked before it is used
 const isObj=x=>!!x&&typeof x==='object'&&!Array.isArray(x),stored=t=>{try{const m=JSON.parse(t||'{}');return isObj(m)?m:{}}catch(e){return{}}};
-let mem={done:{},last:'',at:0,rate:1,hide:0,voice:'auto',off:0};try{mem={...mem,...stored(localStorage.getItem(KEY))}}catch(e){}
-if(!isObj(mem.done))mem.done={};if(typeof mem.last!=='string')mem.last='';mem.at=Math.max(0,+mem.at||0);if(![1,1.2,1.4,.8].includes(mem.rate))mem.rate=1;if(!(mem.off>=0))mem.off=0;if(!Array.isArray(mem.xh)||!mem.xh.every(isObj))delete mem.xh;if(mem.xt!=null&&![0,5,7,10,15].includes(mem.xt))delete mem.xt;
+let mem={done:{},last:'',at:0,rate:1,hide:0,voice:'auto',off:0,two:0};try{mem={...mem,...stored(localStorage.getItem(KEY))}}catch(e){}
+if(!isObj(mem.done))mem.done={};if(typeof mem.last!=='string')mem.last='';mem.at=Math.max(0,+mem.at||0);if(![1,1.2,1.4,.8].includes(mem.rate))mem.rate=1;if(!(mem.off>=0))mem.off=0;mem.two=mem.two?1:0;if(!Array.isArray(mem.xh)||!mem.xh.every(isObj))delete mem.xh;if(mem.xt!=null&&![0,5,7,10,15].includes(mem.xt))delete mem.xt;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(mem))}catch(e){}};
 // the same site open in another tab: keep what was done there, and the exam paper unless this tab is the one working on it
 addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;const m=stored(e.newValue);if(isObj(m.done))Object.assign(mem.done,m.done);if(!/^exam/.test(route))['x','xh','xt'].forEach(k=>{if(k in m)mem[k]=m[k]})});
@@ -50,11 +50,12 @@ const base=c=>c.cc.replace(/ \(.*/,''),names=c=>c.groups.filter(g=>g.t).map(g=>g
 const items=c=>c.groups.map(g=>{const li=g.s.map(item(c)).join('');return g.t?`<li class="grp"><details ${g===grp||c.groups.length===1?'open':''}><summary>${esc(g.t)}</summary><ol class="secs">${li}</ol></details></li>`:li}).join('');
 const hit=(c,g,q)=>(c.cc+' '+(g?g.t||'':c.groups.map(g=>g.t||'').join(' '))+' '+(c.th||'')).toLowerCase().includes(q);
 const pct=c=>Math.round(secs(c).filter(s=>isDone(key(c,s))).length/secs(c).length*100);
-// which voice reads, and the choice between Claude's voice and the device's own when both can speak Thai
+// which voice reads, the choice between Claude's voice and the device's own when both can speak Thai, and how the device's voice reads English words:
+// in one breath with the Thai (two=0) or in an English voice, with a short silence at each change (two=1)
 const drawVoice=()=>{const z=$('#vz');if(!z)return;const i=Voice.info,both=i.claude&&!i.off&&i.device&&i.thai;
  const now=i.kind==='claude'?'เสียง Claude':i.kind==='device'?`เสียงของเครื่อง${i.thai?` (${i.thai})`:''}`:i.kind==='wait'?'กำลังเตรียมเสียง':'เครื่องนี้ไม่มีเสียงอ่าน';
- z.innerHTML=`<p class="tsub">เสียงอ่าน</p><p class="vnow">ตอนนี้ใช้ ${esc(now)}${i.off?' เพราะเสียงอ่านของหน้านี้ถูกปิดไว้ เปิดได้ที่เมนู Permissions ของ artifact':i.kind==='device'&&i.resting?' เพราะเสียง Claude พักชั่วคราว':''}</p>${both?`<div class="vpick"><button data-p="auto" aria-pressed="${i.pref!=='device'}">เสียง Claude</button><button data-p="device" aria-pressed="${i.pref==='device'}">เสียงของเครื่อง</button></div>`:''}`;
- $$('.vpick button',z).forEach(b=>b.onclick=()=>{mem.voice=b.dataset.p;save();halt();Voice.prefer(mem.voice);drawVoice();tell()})};
+ z.innerHTML=`<p class="tsub">เสียงอ่าน</p><p class="vnow">ตอนนี้ใช้ ${esc(now)}${i.off?' เพราะเสียงอ่านของหน้านี้ถูกปิดไว้ เปิดได้ที่เมนู Permissions ของ artifact':i.kind==='device'&&i.resting?' เพราะเสียง Claude พักชั่วคราว':''}</p>${both?`<div class="vpick"><button data-p="auto" aria-pressed="${i.pref!=='device'}">เสียง Claude</button><button data-p="device" aria-pressed="${i.pref==='device'}">เสียงของเครื่อง</button></div>`:''}${i.kind==='device'&&i.thai&&i.english?`<p class="vnow">คำภาษาอังกฤษในประโยคไทย</p><div class="vpick"><button data-two="0" aria-pressed="${!mem.two}">เสียงเดียว ลื่น</button><button data-two="1" aria-pressed="${!!mem.two}">สลับเสียงอังกฤษ</button></div>`:''}`;
+ $$('.vpick button',z).forEach(b=>b.onclick=()=>{if(b.dataset.two){mem.two=+b.dataset.two;DeviceVoice.smooth?.(!mem.two)}else mem.voice=b.dataset.p;save();halt();Voice.prefer(mem.voice);drawVoice();tell()})};
 const drawToc=()=>{const s=ch?ch.sub:null;$('#toc').innerHTML=(s?`<p class="tsub">${esc(s.name)}</p>`+s.chapters.map((c,i,l)=>(c.k&&c.k!==l[i-1]?.k?`<p class="tk" data-g="${s.g}">${c.k} ${esc(s.parts[c.k-1])}</p>`:'')+(c===ch?`<div class="tc" data-g="${c.sub.g}"><a class="cur" href="#${c.id}">${esc(c.cc)}</a><ol class="secs">${items(c)}</ol></div>`:`<a class="ccl" data-g="${c.sub.g}" href="#${c.id}">${esc(c.cc)}</a>`)).join(''):'')+`<p class="tsub">หมวด</p>`+Book.subs.map(x=>`<a class="allch" data-g="${x.g}" href="#g-${x.g}"><i></i>${esc(x.name)}</a>`).join('')+'<a class="allch xlink" href="#exam">'+XI(28)+'จำลองสอบ 10 ข้อ</a><a class="allch" href="#home">หน้าแรก</a><div id="vz"></div>';drawVoice();$('#toc [aria-current]')?.scrollIntoView({block:'nearest'})};
 const toc=o=>{const t=$('#toc'),was=t.classList.contains('open');t.classList.toggle('open',o);$('#veil').hidden=!o;$('#menu').setAttribute('aria-expanded',o);if(o)(t.querySelector('[aria-current]')||t.querySelector('summary,a'))?.focus();else if(was)$('#menu').focus()};
 $('#menu').onclick=()=>toc(!$('#toc').classList.contains('open'));$('#veil').onclick=()=>toc(false);
@@ -248,7 +249,9 @@ const Z=$('#zoom');function zoom(im){Z.querySelector('div').innerHTML='';const c
 Z.querySelector('button').onclick=()=>Z.close();Z.addEventListener('click',e=>{if(e.target===Z)Z.close();else if(e.target.tagName==='IMG')e.target.classList.toggle('big')});
 // ---------- player ----------
 const unit=i=>P[i]._u||(P[i]._u=Talk.unit(P[i].innerHTML)),lang=i=>i?unit(i).lang:'th';
-const say=i=>{if(i)return unit(i).t;if(!sec)return Talk($('.topic h1 span:last-child')?.textContent||'');const a=grp.t?`${grp.t} ${sec[2]}`:sec[2],n=secs(ch).indexOf(sec);return Talk(n&&!only?`ต่อไป ${a}`:`อาการ ${base(ch)} ${ch.th||''} ${a}`)};
+const title=()=>{if(!sec)return $('.topic h1 span:last-child')?.textContent||'';const a=grp.t?`${grp.t} ${sec[2]}`:sec[2],n=secs(ch).indexOf(sec);return n&&!only?`ต่อไป ${a}`:`อาการ ${base(ch)} ${ch.th||''} ${a}`};
+// say = the words of line i; one = the same when the Thai voice reads the English words too
+const say=i=>i?unit(i).t:Talk(title()),one=i=>i?unit(i).one:(Talk.one||Talk)(title());
 const cues=i=>(P[i].dataset.c||'').split('|'),stage=()=>$('.stage');
 const show=(i,k)=>{sub=k;const s=stage();if(s)Stage.point(s,i?cues(i)[k]:'')};
 const tap=()=>own&&!sound&&Voice.kind==='claude';
@@ -273,7 +276,7 @@ async function play(i){
  const my=++run,here=route;if(Voice.kind==='wait')tell('กำลังเตรียมเสียง');await Voice.ready;if(my!==run)return;
  if(tap()){want=i;mark(i);$('#bar').classList.add('ask');tell('แตะรูปลำโพง 1 ครั้ง แล้วเสียงจะเริ่มเอง');return}
  // a lecture is read to its end; the notes under it are read only when the reader starts inside them
- const L=P.slice(i,i<stopAt?stopAt:P.length).map((p,k)=>({text:say(i+k)||'ต่อไป',id:String(i+k),lang:lang(i+k),gapBeforeMs:i+k===1?500:i+k&&p.parentElement.tagName==='H2'?450:0}));
+ const L=P.slice(i,i<stopAt?stopAt:P.length).map((p,k)=>({text:say(i+k)||'ต่อไป',one:one(i+k)||say(i+k)||'ต่อไป',id:String(i+k),lang:lang(i+k),gapBeforeMs:i+k===1?500:i+k&&p.parentElement.tagName==='H2'?450:0}));
  want=-1;mark(i);tell();
  try{for(let j=0;j<L.length;j+=90){await Voice.speak(L.slice(j,j+90),{rate,press:Date.now()-tp<2500});if(my!==run)return}if(!sec){cur=-1;P.forEach(p=>p.classList.remove('on'));tell(xm?'อ่านถึงท้ายหน้าแล้ว':'');return}mem.done[here]=1;mem.at=0;save();const n=near(1);if(n&&(n.c===ch||only))await go(key(n.c,n.s),{play:true,at:0});else{drawToc();cur=-1;P.forEach(p=>p.classList.remove('on'));tell('จบเรื่องนี้แล้ว')}}
  catch(e){if(my!==run)return;state='idle';icon();const c=e?.code;if(c==='not_granted')tell('เสียงอ่านถูกปิดไว้ เปิดได้ที่เมนู Permissions');else if(tap()){want=cur;$('#bar').classList.add('ask');tell()}else{tell(WHY[c]);if(c==='unavailable'&&Voice.kind!=='claude')DeviceVoice.help()}}
@@ -293,7 +296,7 @@ Voice.on.change=(k,w)=>{const o=Voice.info.off;if((mem.off||0)!==o){mem.off=o;sa
 // a tap or a key: the page may ask for sound again only right after one
 ['pointerdown','keydown'].forEach(n=>addEventListener(n,()=>tp=Date.now(),true));
 const slot=async()=>{const s=$('#slot');s.hidden=false;own=await Voice.button(s);s.hidden=!own;if(own)sound=false;else if(!Voice.info.claude)DeviceVoice.button(s,{halt});if(state==='idle')tell();drawVoice()};
-Voice.prefer(mem.voice);if(mem.off&&Date.now()-mem.off<6048e5)Voice.deny(mem.off);Voice.ready.then(()=>{if(state==='idle')tell();drawVoice()});Voice.settled.then(slot);
+DeviceVoice.smooth?.(!mem.two);Voice.prefer(mem.voice);if(mem.off&&Date.now()-mem.off<6048e5)Voice.deny(mem.off);Voice.ready.then(()=>{if(state==='idle')tell();drawVoice()});Voice.settled.then(slot);
 // tapping a part of a picture starts the sentence that talks about it; a tab does the same while the voice is reading
 Stage.pick=c=>{const tab=c.endsWith(':');if(tab&&state==='idle')return;const i=P.findIndex((p,k)=>k&&(p.dataset.c||'').split('|').some(x=>tab?x.startsWith(c):x===c));if(i>0&&i!==cur)play(i)};
 // an exam paper from an older edition whose cases are gone cannot be opened: start afresh
