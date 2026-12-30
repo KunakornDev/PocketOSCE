@@ -42,7 +42,7 @@ const cc=!r.includes('-')&&Book.chapters.find(c=>c.id===r);if(cc){route=r;addr(r
 const file=(u,ok)=>new Promise((y,n)=>{const s=document.createElement('script');s.src=u;s.onload=()=>ok()?y():n();s.onerror=n;document.body.append(s)});
 const fetchFile=(u,ok)=>file(u,ok).catch(()=>new Promise(y=>setTimeout(y,900)).then(()=>file(u+'?again',ok))); // one more try on a weak connection
 // text of the chief complaint, and once per subject its pictures (the lesson still opens if they are missing)
-const load=c=>Promise.all([fetchFile(`ch/${c.id}.js`,()=>Book.data[c.id]),Book.pics[c.sub.g]||fetchFile(`gx/${c.sub.g}.js`,()=>Book.pics[c.sub.g]).catch(()=>{})]);
+const load=c=>Promise.all([fetchFile(`ch/${c.id}.js?v=11`,()=>Book.data[c.id]),Book.pics[c.sub.g]||fetchFile(`gx/${c.sub.g}.js`,()=>Book.pics[c.sub.g]).catch(()=>{})]);
 addEventListener('hashchange',()=>{const r=location.hash.slice(1)||'home';if(r!==route)go(r)});
 // ---------- contents ----------
 const item=c=>s=>{const k=key(c,s);return`<li><a href="#${k}" class="${isDone(k)?'done':''}" ${k===route?'aria-current="page"':''}>${tick}<span>${s[3]&&s[3]!=='+'?`<b>${esc(s[3])}</b> `:''}${esc(s[1])}</span></a></li>`};
@@ -101,8 +101,12 @@ const flat0=()=>Book.chapters.filter(c=>c.sub.g!=='bbn').flatMap(c=>secs(c).filt
 // ---------- one topic ----------
 // line kinds: h heading, 1 2 3 bullets, p paragraph, f picture, t table, r answer table, o order sheet, q question and answer, c points still to verify, v what was verified
 // a Must know page that has a lecture: L = sentences to remember, l = their explanation, N = the heading where the book's own short notes start
-const line=l=>{const[k,a,b,c,d]=l;
- if(k==='h')return`<h2>${a}</h2>`;if(k==='L')return`<p class="lb">${a}</p>`;if(k==='l')return`<p class="ln">${a}</p>`;if(k==='N')return`<h2 class="nh">${a}</h2>`;if(k==='1'||k==='2'||k==='3')return`<p class="b b${k}">${a}</p>`;if(k==='p')return`<p class="n">${a}</p>`;if(k==='x')return`<p class="box">${a}</p>`;
+// history and examination (duo): a bullet is [level, left, right]. Left = what to ask or examine, in <s> so the voice reads it;
+// right = which answer or finding points to which disease, without <s>, so it is shown beside the left side but never read aloud
+const DUO={hx:['ถาม','เสียงอ่านฝั่งนี้','ตอบแบบนี้ คิดถึงโรค','กดหยุดแล้วอ่านเอง'],pe:['ตรวจ','เสียงอ่านฝั่งนี้','พบแบบนี้ คิดถึงโรค','กดหยุดแล้วอ่านเอง']};
+const duoHead=k=>{const h=DUO[k]||DUO.hx;return`<div class="lr dh"><p>${h[0]}<small>${h[1]}</small></p><div class="r">${h[2]}<small>${h[3]}</small></div></div>`};
+const line=(l,duo)=>{const[k,a,b,c,d]=l;
+ if(k==='h')return`<h2>${a}</h2>`;if(k==='L')return`<p class="lb">${a}</p>`;if(k==='l')return`<p class="ln">${a}</p>`;if(k==='N')return`<h2 class="nh">${a}</h2>`;if(k==='1'||k==='2'||k==='3')return duo?`<div class="lr"><p class="b b${k}">${a}</p><div class="r">${b||''}</div></div>`:`<p class="b b${k}">${a}</p>`;if(k==='p')return`<p class="n">${a}</p>`;if(k==='x')return`<p class="box">${a}</p>`;
  if(k==='f')return`<figure><button class="fz" aria-label="ขยายภาพ"><img src="${a}" width="${c}" height="${d}" alt="${esc(b)}" loading="lazy"></button><figcaption><s>${esc(b)}</s></figcaption></figure>`;
  if(k==='q')return`<details class="qa"><summary>${a}</summary><p>${b}</p></details>`;
  if(k==='o')return`<div class="ord">${a.map((h,i)=>`<section><h3>${h}</h3><ul>${b[i].map(x=>`<li>${x}</li>`).join('')}</ul></section>`).join('')}</div>`;
@@ -121,18 +125,19 @@ function topic(o){
  if(!T||!T.text.length){const r=route;P=[];sorry(()=>go(r,o));return} // its text did not arrive
  document.title=`${base(ch)}: ${grp.t?grp.t+' ':''}${sec[2]} | Pocket OSCE NL3`;$('#where').textContent=grp.t||sec[1];
  const link=(x,w,cl)=>x?`<a href="#${key(x.c,x.s)}" ${only?`data-only="${only}"`:''} class="${cl}" data-g="${x.c.sub.g}"><small>${w}</small>${x.c!==ch?esc(base(x.c))+': ':''}${x.s.g!==grp&&x.s.g.t?esc(x.s.g.t)+' ':''}${esc(x.s[1])}</a>`:'';
- const ni=T.text.findIndex(l=>l[0]==='N'),H=T.text.map(line),text=ni<0?H.join(''):H.slice(0,ni).join('')+`<div class="nt">${H.slice(ni).join('')}</div>`;
+ const ni=T.text.findIndex(l=>l[0]==='N'),H=T.text.map(l=>line(l,T.duo)),d0=T.duo?T.text.findIndex(l=>'123'.includes(l[0])):-1;if(d0>=0)H[d0]=duoHead(sec[0])+H[d0];const text=ni<0?H.join(''):H.slice(0,ni).join('')+`<div class="nt">${H.slice(ni).join('')}</div>`;
  $('#main').innerHTML=`<article class="topic"><p class="crumb"><a href="#g-${ch.sub.g}">${esc(ch.sub.name)}</a>${grp.p?`<span>หน้า ${grp.p}</span>`:''}</p>
  <a class="big" href="#${ch.id}">${esc(ch.cc)}</a>
  <nav class="jump cx" aria-label="เรื่องย่อยใน ${esc(ch.cc)}">${ch.groups.flatMap(g=>g.t?[`<a href="#${key(ch,g.s[0])}" ${g===grp?'aria-current="true"':''}>${esc(g.t)}</a>`]:g.s.map(s=>`<a href="#${key(ch,s)}" ${s===sec?'aria-current="page"':''}>${esc(s[1])}</a>`)).join('')}</nav>
  <h1>${sec[3]&&sec[3]!=='+'?`<span class="num" aria-hidden="true">${esc(sec[3])}</span>`:''}<span>${st?esc(sec[1]):`${esc(grp.t)}: ${esc(sec[1])}`}</span></h1>
  ${st?'':`<nav class="jump" aria-label="ข้ออื่นของ ${esc(grp.t)}">${grp.s.map(s=>`<a href="#${key(ch,s)}" ${s===sec?'aria-current="page"':''}>${s[3]&&s[3]!=='+'?`<b>${esc(s[3])}</b>`:''}${esc(s[4]||s[1])}</a>`).join('')}</nav>`}
- ${T.views?'<div class="pics"><div class="stage"></div>':''}<div class="lec ${T.qa?'':'hideable'}">${text}</div>${T.views?'</div>':''}
+ ${T.views?'<div class="pics"><div class="stage"></div>':''}<div class="lec ${T.qa?'':'hideable'}${T.duo?' split':''}">${text}</div>${T.views?'</div>':''}
  <nav class="turn" aria-label="เปลี่ยนหัวข้อ">${link(pv,'ก่อนหน้า','bk')}${link(nx,'ถัดไป','fw')||'<a href="#home" class="fw"><small>จบแล้ว</small>กลับหน้าแรก</a>'}</nav></article>`;
  const tg=document.createElement('button');tg.className='tog';tg.id='tog';const tl=()=>{tg.setAttribute('aria-pressed',!!mem.hide);tg.textContent=mem.hide?'แสดงคำตอบทั้งหมด':'ปิดคำตอบไว้ท่อง';$('.lec').classList.toggle('hide',!!mem.hide&&!T.qa)};
  if(!T.qa&&!(ni<0&&sec[3]==='9')){ni<0?$('.topic h1').parentNode.insertBefore(tg,$('.pics')||$('.lec')):$('.nh').after(tg);tl();tg.onclick=()=>{mem.hide=mem.hide?0:1;save();$$('.lec .see').forEach(e=>e.classList.remove('see'));tl()}}
  if(T.views)Stage.build($('.stage'),T.views);
  wire();stopAt=ni<0?0:P.indexOf($('.nh s'));
+ $$('.lec .lr>.r').forEach(r=>r.onclick=()=>{if($('.lec').classList.contains('hide'))r.previousElementSibling.classList.add('see')});
  $$('.fz').forEach(b=>b.onclick=()=>zoom(b.querySelector('img')));
  const at=o.at??(route===mem.last?Math.min(mem.at||0,P.length-1):0);mem.last=route;mem.at=Math.max(0,at);save();
  bar();$('#seek').max=Math.max(1,P.length-1);$('#seek').value=0;cur=-1;$$('.on',$('.topic')).forEach(e=>e.closest('.stage')||e.classList.remove('on'));scrollTo(0,0);drawToc();$$('.jump [aria-current]').forEach(e=>{const j=e.parentElement;j.scrollLeft=e.offsetLeft-j.offsetLeft-(j.clientWidth-e.offsetWidth)/2});scrollTo(0,0);
@@ -208,7 +213,7 @@ function xst(to){
   if(i>it.n)return`<li class="xl">${hd}</li>`;
   if(now&&!it.o&&!s.qa)return`<li class="xd xnow" id="xs${i}">${hd}${s.nb?`<p class="nb">${s.nb}</p>`:''}<p class="ask">${s.q}</p>${s.give?`<div class="give">${s.give.map(line).join('')}</div>`:''}<textarea class="xa" data-i="${i}" rows="4" placeholder="พิมพ์คำตอบ หรือคิดในใจแล้วกดดูเฉลย" aria-label="คำตอบของคุณ ${esc(s.t)}">${esc(my||'')}</textarea><button class="xb" data-i="${i}">ดูเฉลย ${esc(s.t)}</button></li>`;
   return`<li class="xd ${now?'xnow':''}" id="xs${i}">${hd}${my?`<div class="mine"><small>คำตอบของคุณ</small><p>${esc(my)}</p></div>`:''}${s.qa?`<p class="ask">${s.q}</p>`:''}
-   <div class="key">${s.kt?`<h3>${s.kt}</h3>`:''}${s.key.map(line).join('')}${s.more?`<details class="xmore"><summary>${s.more[0]}</summary>${s.more[1].map(line).join('')}</details>`:''}</div>
+   <div class="key">${s.kt?`<h3>${s.kt}</h3>`:''}${s.key.map(line).join('')}${s.more?`<details class="xmore"><summary>${s.more[0]}</summary>${duoHead(s.c?'pe':'hx')}${s.more[1].map(l=>line(l,1)).join('')}</details>`:''}</div>
    <div class="xr" role="group" aria-label="ให้คะแนนตัวเอง ${esc(s.t)}"><span>${now?'ให้คะแนนตัวเอง แล้วไปช่วงถัดไป':'คะแนนที่ให้ตัวเอง แตะเพื่อแก้ได้'}</span>${[2,1,0].map(v=>`<button data-i="${i}" data-v="${v}" aria-pressed="${it.r[i]===v}">${XR[v]}</button>`).join('')}</div></li>`};
  $('#main').innerHTML=`<article class="topic xm"><div class="xtb${xmin()?'':' free'}" id="xtb" role="timer" aria-label="${xmin()?'เวลาที่เหลือของข้อนี้':'เวลาตอบของข้อนี้'}"><a href="#exam" aria-label="กลับไปชุดข้อสอบ">ข้อ ${n}/${X.items.length}</a><div class="xtr"><i id="xfill" style="width:${xmin()?Math.max(0,100-it.t/xmin()/.6).toFixed(2):0}%"></i></div><b id="xclock"></b><span class="sr" id="xsay" aria-live="polite"></span></div>
  <h1><span class="num" aria-hidden="true">${n}</span><span>ข้อ ${n} จาก ${X.items.length} ${esc(slot.n)}</span></h1>
@@ -262,7 +267,7 @@ function mark(i,quiet){
  const d=P[i].closest('details');if(d&&!d.open&&!P[i].closest('summary'))d.open=true;P[i].closest('.b,.n,li,.rv,.tb section')?.classList.add('see');
  if(quiet)cues(i).forEach((c,k)=>k&&tm.push(setTimeout(()=>show(i,k),k*1300)));
  if(!i){scrollTo({top:0,behavior:calm?'auto':'smooth'});return}
- const s=stage(),side=matchMedia('(min-width:560px) and (max-height:520px)').matches,wide=side||innerWidth>=860,off=side?14:s&&!wide?52+s.offsetHeight+10:70,r=P[i].getBoundingClientRect(),low=innerHeight-$('#bar').offsetHeight-8;
+ const s=stage(),side=matchMedia('(min-width:560px) and (max-height:520px)').matches,wide=side||innerWidth>=860,off=(side?14:s&&!wide?52+s.offsetHeight+10:70)+($('.topic .dh')?.offsetHeight||0),r=P[i].getBoundingClientRect(),low=innerHeight-$('#bar').offsetHeight-8;
  const t=side&&s?s.getBoundingClientRect().top-8:0; // held sideways: how far the picture is from its place
  if(r.top<off||r.bottom>low||t>0){let y=r.top-off-10;if(t>0&&r.top-t>=off&&r.bottom-t<=low)y=t;if(s&&wide)y=Math.min(y,s.parentElement.getBoundingClientRect().bottom-s.offsetHeight-(side?8:66));scrollTo({top:scrollY+y,behavior:calm?'auto':'smooth'})}
 }
