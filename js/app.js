@@ -12,15 +12,15 @@ const XI=(z=64)=>`<svg class="xi" viewBox="0 0 64 64" width="${z}" height="${z}"
 // what this reader has done. Saved data can be old or damaged, so every field is checked before it is used
 const isObj=x=>!!x&&typeof x==='object'&&!Array.isArray(x),stored=t=>{try{const m=JSON.parse(t||'{}');return isObj(m)?m:{}}catch(e){return{}}};
 let mem={done:{},last:'',at:0,rate:1,hide:0,voice:'auto',off:0,two:0};try{mem={...mem,...stored(localStorage.getItem(KEY))}}catch(e){}
-if(!isObj(mem.done))mem.done={};if(typeof mem.last!=='string')mem.last='';mem.at=Math.max(0,+mem.at||0);if(![1,1.2,1.4,.8].includes(mem.rate))mem.rate=1;if(!(mem.off>=0))mem.off=0;mem.two=mem.two?1:0;if(!Array.isArray(mem.xh)||!mem.xh.every(isObj))delete mem.xh;if(mem.xt!=null&&![0,5,7,10,15].includes(mem.xt))delete mem.xt;
+if(!isObj(mem.done))mem.done={};if(typeof mem.last!=='string')mem.last='';mem.at=Math.max(0,+mem.at||0);if(![1,1.2,1.4,.8].includes(mem.rate))mem.rate=1;if(!(mem.off>=0))mem.off=0;mem.two=mem.two?1:0;if(!isObj(mem.xo))mem.xo={};if(!Array.isArray(mem.xh)||!mem.xh.every(isObj))delete mem.xh;if(mem.xt!=null&&![0,5,7,10,15].includes(mem.xt))delete mem.xt;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(mem))}catch(e){}};
 // the same site open in another tab: keep what was done there, and the exam paper unless this tab is the one working on it
-addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;const m=stored(e.newValue);if(isObj(m.done))Object.assign(mem.done,m.done);if(!/^exam/.test(route))['x','xh','xt'].forEach(k=>{if(k in m)mem[k]=m[k]})});
+addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;const m=stored(e.newValue);if(isObj(m.done))Object.assign(mem.done,m.done);if(isObj(m.xo))Object.entries(m.xo).forEach(([k,v])=>{if(k!==xone?.id&&paperOK({items:[v]}))mem.xo[k]=v});if(!/^exam/.test(route))['x','xh','xt'].forEach(k=>{if(k in m)mem[k]=m[k]})});
 // leaving a station: the answer typed a moment ago is kept, unless another tab has drawn a new paper since
-addEventListener('pagehide',()=>{try{if(xm&&stored(localStorage.getItem(KEY)).x?.d===mem.x.d)save()}catch(e){}});
+addEventListener('pagehide',()=>{try{if(xone){const m=stored(localStorage.getItem(KEY));m.xo={...(isObj(m.xo)?m.xo:{}),[xone.id]:xone};localStorage.setItem(KEY,JSON.stringify(m))}else if(xm&&stored(localStorage.getItem(KEY)).x?.d===mem.x.d)save()}catch(e){}});
 let opening=null; // a lesson being downloaded; play = the reader already pressed play
-let route='',ch=null,sec=null,grp=null,only='',P=[],cur=-1,stopAt=0,want=-1,run=0,tp=0,xm=0,xtick=0,state='idle',own=false,sound=true,rate=mem.rate||1,mpc=Voice.MS/rate,heard=0,sub=0,tm=[],query='';
-// ---------- routes: #home, #g-med (a subject on the home page), #medchest (a chief complaint), #medchest-hx, #medchest-stemi9, #exam (mock exam), #exam-3 (its station 3) ----------
+let route='',ch=null,sec=null,grp=null,only='',P=[],cur=-1,stopAt=0,want=-1,run=0,tp=0,xm=0,xone=null,xtick=0,state='idle',own=false,sound=true,rate=mem.rate||1,mpc=Voice.MS/rate,heard=0,sub=0,tm=[],query='';
+// ---------- routes: #home, #g-med (a subject on the home page), #medchest (a chief complaint), #medchest-hx, #medchest-stemi9, #exam (mock exam), #exam-3 (its station 3), #try-medchest-stemi3 (the same kind of station for one chosen disease) ----------
 const secs=c=>c._s||(c._s=c.groups.flatMap(g=>g.s.map(s=>(s.g=g,s)))),key=(c,s)=>`${c.id}-${s[0]}`,isDone=k=>!!mem.done[k];
 const find=r=>{const[a,b]=r.split('-'),c=Book.chapters.find(c=>c.id===a);if(!c)return null;return{c,s:secs(c).find(s=>s[0]===b)||secs(c)[0]}};
 const flat=()=>Book.chapters.flatMap(c=>secs(c).filter(s=>only!=='must'||s[3]==='9').map(s=>({c,s})));
@@ -31,7 +31,7 @@ const addr=(asked,to)=>{const h=location.hash.slice(1);if(h===to)return;if(h===a
 // a page that could not be downloaded: say so and offer another try
 const sorry=again=>{$('#bar').hidden=true;$('#main').innerHTML='<p class="msg">เปิดหน้านี้ไม่ได้ เช็กอินเทอร์เน็ตแล้วลองอีกครั้ง<button type="button" class="xb">ลองอีกครั้ง</button></p>';$('.msg button').onclick=again};
 async function go(r,o={}){
- r=r||'home';document.querySelectorAll('dialog[open]').forEach(d=>d.close());clearInterval(xtick);xm=0;if(/^exam(-\d+)?$/.test(r))return xgo(+r.slice(5)||0);
+ r=r||'home';document.querySelectorAll('dialog[open]').forEach(d=>d.close());clearInterval(xtick);xm=0;xone=null;if(r.startsWith('try-')){const it=xtry(r,o.fresh);if(it)return xgo(1,it);r='exam'}if(/^exam(-\d+)?$/.test(r))return xgo(+r.slice(5)||0);
 const cc=!r.includes('-')&&Book.chapters.find(c=>c.id===r);if(cc){route=r;addr(r,r);halt();toc(false);ch=cc;sec=grp=null;paint(cc.sub.g);page();return}
  const f=find(r);if(!f){const g=r.startsWith('g-')?r.slice(2):'';route=Book.subs.some(x=>x.g===g||x.parts&&x.parts.some((_,i)=>x.g+(i+1)===g))?r:'home';addr(r,route);halt();toc(false);ch=sec=null;home(g);return}
  route=key(f.c,f.s);addr(r,route);if(f.s[3]!=='9')only='';
@@ -60,7 +60,7 @@ const drawToc=()=>{const s=ch?ch.sub:null;$('#toc').innerHTML=(s?`<p class="tsub
 const toc=o=>{const t=$('#toc'),was=t.classList.contains('open');t.classList.toggle('open',o);$('#veil').hidden=!o;$('#menu').setAttribute('aria-expanded',o);if(o)(t.querySelector('[aria-current]')||t.querySelector('summary,a'))?.focus();else if(was)$('#menu').focus()};
 $('#menu').onclick=()=>toc(!$('#toc').classList.contains('open'));$('#veil').onclick=()=>toc(false);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#toc').classList.contains('open')){e.preventDefault();toc(false)}});
-document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();e.stopPropagation();if(a.dataset.only!=null)only=a.dataset.only;go(a.getAttribute('href').slice(1),{play:a.dataset.play!=null})},true);
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();e.stopPropagation();if(a.dataset.only!=null)only=a.dataset.only;go(a.getAttribute('href').slice(1),{play:a.dataset.play!=null,fresh:a.dataset.fresh!=null})},true);
 // ---------- home ----------
 const face=c=>`<span class="face">${Art.ico(c.id)}</span>`;
 const row=(c,q)=>{if(q&&!hit(c,null,q))return'';
@@ -92,7 +92,7 @@ function page(){
  const chip=s=>`<a href="#${key(c,s)}" class="${isDone(key(c,s))?'done':''}">${s[3]&&s[3]!=='+'?`<b>${esc(s[3])}</b>`:''}${esc(s[4]||s[1])}</a>`;
  $('#main').innerHTML=`<article class="ccp"><header>${face(c)}<div><h1>${esc(c.cc)}</h1><p>${esc(c.th||'')}</p><small>${esc(c.sub.name+part(c))}${c.n?`, ออก ${c.n} ข้อ`:''}${c.groups[0].p?`, หน้า ${c.groups[0].p}`:''}</small></div><a class="go" data-play data-only="" href="#${last?mem.last:k0}"><svg viewBox="0 0 24 24">${ICON.play}</svg>${last?`เรียนต่อ: ${last.s.g.t?esc(last.s.g.t)+' ':''}${esc(last.s[1])}`:'ฟังตั้งแต่ต้น'}</a></header>
  ${g0?`<section><h2>คนไข้คนเดียวกัน ถามและตรวจชุดเดียว</h2><ol class="tri">${g0.s.map((s,i)=>`<li><a href="#${key(c,s)}" class="${isDone(key(c,s))?'done':''}"><b>${esc(s[3])}</b><span>${esc(s[1])}<small>${['ครบทุกโรคในอาการนี้','ลำดับเดียว เก็บทุก finding',ds.length>1?'คำตอบแบบไหน คือโรคไหน':'แผนผังและโรคที่ต้องตัด'][i]}</small></span></a></li>`).join('')}</ol></section>`:''}
- <section><h2>${g0?(ds.length>1?`แล้วเป็นได้ ${ds.length} โรค`:'แล้วเป็นโรคนี้'):'เคสในอาการนี้'}</h2>${ds.map(g=>`<div class="dz"><h3><a href="#${key(c,g.s[0])}">${esc(g.t)}</a>${g.f?`<small>ออก ${g.f} ข้อ ล่าสุด ${g.l}</small>`:''}</h3>${g.c?`<p>${esc(g.c)}</p>`:''}<nav aria-label="${esc(g.t)}">${g.s.map(chip).join('')}</nav></div>`).join('')}</section>
+ <section><h2>${g0?(ds.length>1?`แล้วเป็นได้ ${ds.length} โรค`:'แล้วเป็นโรคนี้'):'เคสในอาการนี้'}</h2>${ds.map(g=>`<div class="dz"><h3><a href="#${key(c,g.s[0])}">${esc(g.t)}</a>${g.f?`<small>ออก ${g.f} ข้อ ล่าสุด ${g.l}</small>`:''}</h3>${g.c?`<p>${esc(g.c)}</p>`:''}${xbtn(c,g)}<nav aria-label="${esc(g.t)}">${g.s.map(chip).join('')}</nav></div>`).join('')}</section>
  ${same.length?`<section><h2>อาการเดียวกันในหมวดอื่น</h2>${same.map(x=>`<a class="cc one" data-g="${x.sub.g}" href="#${x.id}">${face(x)}<span><b>${esc(x.sub.name)}</b><small>${esc(names(x).join(', '))}</small></span></a>`).join('')}</section>`:''}
  <p class="back"><a href="#g-${c.sub.g}">ดู chief complaint อื่นใน ${esc(c.sub.name)}</a></p></article>`;
  drawToc();scrollTo(0,0);
@@ -130,7 +130,7 @@ function topic(o){
  <a class="big" href="#${ch.id}">${esc(ch.cc)}</a>
  <nav class="jump cx" aria-label="เรื่องย่อยใน ${esc(ch.cc)}">${ch.groups.flatMap(g=>g.t?[`<a href="#${key(ch,g.s[0])}" ${g===grp?'aria-current="true"':''}>${esc(g.t)}</a>`]:g.s.map(s=>`<a href="#${key(ch,s)}" ${s===sec?'aria-current="page"':''}>${esc(s[1])}</a>`)).join('')}</nav>
  <h1>${sec[3]&&sec[3]!=='+'?`<span class="num" aria-hidden="true">${esc(sec[3])}</span>`:''}<span>${st?esc(sec[1]):`${esc(grp.t)}: ${esc(sec[1])}`}</span></h1>
- ${st?'':`<nav class="jump" aria-label="ข้ออื่นของ ${esc(grp.t)}">${grp.s.map(s=>`<a href="#${key(ch,s)}" ${s===sec?'aria-current="page"':''}>${s[3]&&s[3]!=='+'?`<b>${esc(s[3])}</b>`:''}${esc(s[4]||s[1])}</a>`).join('')}</nav>`}
+ ${st?'':`<nav class="jump" aria-label="ข้ออื่นของ ${esc(grp.t)}">${grp.s.map(s=>`<a href="#${key(ch,s)}" ${s===sec?'aria-current="page"':''}>${s[3]&&s[3]!=='+'?`<b>${esc(s[3])}</b>`:''}${esc(s[4]||s[1])}</a>`).join('')}</nav>${xbtn(ch,grp)}`}
  ${T.views?'<div class="pics"><div class="stage"></div>':''}<div class="lec ${T.qa?'':'hideable'}${T.duo?' split':''}">${text}</div>${T.views?'</div>':''}
  <nav class="turn" aria-label="เปลี่ยนหัวข้อ">${link(pv,'ก่อนหน้า','bk')}${link(nx,'ถัดไป','fw')||'<a href="#home" class="fw"><small>จบแล้ว</small>กลับหน้าแรก</a>'}</nav></article>`;
  const tg=document.createElement('button');tg.className='tog';tg.id='tog';const tl=()=>{tg.setAttribute('aria-pressed',!!mem.hide);tg.textContent=mem.hide?'แสดงคำตอบทั้งหมด':'ปิดคำตอบไว้ท่อง';$('.lec').classList.toggle('hide',!!mem.hide&&!T.qa)};
@@ -153,6 +153,15 @@ const XC=['ซักประวัติ','ตรวจร่างกาย','
 const XS=()=>Book.subs.flatMap(x=>x.parts?x.parts.map((p,i)=>({k:x.g+(i+1),g:x.g,n:`${x.name}: ${p}`,f:c=>c.k===i+1})):[{k:x.g,g:x.g,n:x.name,f:()=>true}]);
 const xpool=s=>Book.subs.find(x=>x.g===s.g).chapters.filter(s.f).flatMap(c=>c.groups.filter(g=>g.t&&g.f).map(g=>({id:`${c.id}/${g.s[0][0]}`,c,g})));
 const xcase=it=>{const[a,b]=it.id.split('/'),c=Book.chapters.find(c=>c.id===a);return{slot:XS().find(s=>s.k===it.s),c,g:c&&c.groups.find(g=>g.s[0][0]===b)}};
+// one disease on its own: the same station as in the paper of 10, opened from the button at each disease. mem.xo = those stations, by case id.
+// A station left half way is carried on; fresh = start again. The button says which of these it will do, and a finished one also shows its result
+const xtid=(c,g)=>`try-${c.id}-${g.s[0][0]}`;
+function xtry(r,fresh){
+ const[,a,b]=r.split('-'),c=Book.chapters.find(c=>c.id===a),g=c&&c.groups.find(g=>g.t&&g.f&&g.s.some(s=>s[0]===b));if(!g)return null;
+ const id=`${a}/${g.s[0][0]}`;if(fresh||!mem.xo[id])mem.xo[id]={s:XS().find(s=>s.g===c.sub.g&&s.f(c)).k,id,a:{},r:{},n:0,o:0,t:0,done:0};
+ return mem.xo[id]}
+const xbtn=(c,g)=>{if(!g.t||!g.f)return'';const h=xtid(c,g),it=mem.xo[`${c.id}/${g.s[0][0]}`],go=it&&!it.done&&(it.n||it.o||it.t);
+ return`<p class="xtry"><a class="xtg" href="#${h}" ${go?'':'data-fresh'} aria-label="${go?'สอบต่อ':it?.done?'สอบอีกครั้ง':'ทดลองสอบ'} ${esc(g.t)}">${XI(30)}${go?'สอบต่อ':it?.done?'สอบอีกครั้ง':'ทดลองสอบ'}</a>${it?.done?`<a class="xts" href="#${h}">ครั้งล่าสุด ${xscore([it]).p}% ดูผล</a>`:''}</p>`};
 const xscore=items=>{let g=0,m=0;const by={},per=items.map(it=>{let a=0,b=0;Object.entries(it.r).forEach(([i,v])=>{a+=v;b+=2;const k=(it.c||[])[i],c=k>=0?XC[k]:'Breaking bad news';(by[c]=by[c]||[0,0])[0]+=v;by[c][1]+=2});g+=a;m+=b;return b?Math.round(a/b*100):0});return{p:m?Math.round(g/m*100):0,by,per}};
 const mmss=t=>`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
 let xrun=0;
@@ -191,13 +200,13 @@ function xsteps(c,g){
   {c:5,q:'จะรักษา และเขียน order หรือใบสั่งยาอย่างไร',key:sec('6')},{c:6,q:'จะอธิบายและแนะนำอย่างไร',key:sec('7')},
   {c:7,q:'ลองตอบทีละข้อ แล้วแตะคำถามเพื่อดูคำตอบ',key:sec('8'),qa:1}];
  st.forEach(x=>x.t=XC[x.c]);return{door:s3.slice(0,h[0]).filter(l=>l[0]!=='x'),hint:s3.filter(l=>l[0]==='x'),st}}
-async function xgo(n){
- halt();toc(false);ch=sec=grp=null;only='';P=[];cur=-1;want=-1;stopAt=0;xrun=0;paint('exam');const it=n&&mem.x&&mem.x.items[n-1],k=it&&xcase(it);
+async function xgo(n,one){
+ halt();toc(false);ch=sec=grp=null;only='';P=[];cur=-1;want=-1;stopAt=0;xrun=0;paint('exam');xone=one||null;const it=one||n&&mem.x&&mem.x.items[n-1],k=it&&xcase(it);
  if(!k||!k.c||!k.g){route='exam';addr(n?'exam-'+n:'exam','exam');xlist();return}
- route='exam-'+n;addr(route,route);
- if(!Book.data[k.c.id]){$('#main').innerHTML='<p class="msg">กำลังเปิดข้อสอบ</p>';try{await load(k.c)}catch(e){if(route==='exam-'+n)sorry(()=>xgo(n));return}if(route!=='exam-'+n)return}
- xm=n;paint(k.slot.g);document.title=`จำลองสอบ ข้อ ${n} | Pocket OSCE NL3`;$('#where').textContent='จำลองสอบ';xst();scrollTo(0,0);drawToc();
- xtick=setInterval(()=>{if(document.hidden||!xrun||xm!==n)return;it.t++;xclock(it);if(it.t%10===0)save()},1000)}
+ const me=one?xtid(k.c,k.g):'exam-'+n;route=me;addr(me,me);
+ if(!Book.data[k.c.id]){$('#main').innerHTML='<p class="msg">กำลังเปิดข้อสอบ</p>';try{await load(k.c)}catch(e){if(route===me)sorry(()=>go(me));return}if(route!==me)return}
+ xm=n;paint(k.slot.g);document.title=`${one?'ทดลองสอบ '+k.g.t:'จำลองสอบ ข้อ '+n} | Pocket OSCE NL3`;$('#where').textContent=one?'ทดลองสอบ':'จำลองสอบ';xst();scrollTo(0,0);drawToc();
+ xtick=setInterval(()=>{if(document.hidden||!xrun||route!==me)return;it.t++;xclock(it);if(it.t%10===0)save()},1000)}
 // the countdown of a station: a bar that empties, amber in its last fifth, red when the time is up (the station stays open)
 const PAUSE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></svg>';
 const xclock=it=>{const b=$('#xtb');if(!b)return;const L=xmin()*60,left=L-it.t,c=$('#xclock'),hold=!xrun&&!it.done;
@@ -207,19 +216,19 @@ const xclock=it=>{const b=$('#xtb');if(!b)return;const L=xmin()*60,left=L-it.t,c
  if(L&&left===0&&xrun)$('#xsay').textContent=`หมดเวลา ${xmin()} นาทีของข้อนี้`};
 // one station. Parts before it.n are marked; part it.n is the one in hand, with its key open (it.o) or still shut
 function xst(to){
- const n=xm,X=mem.x,it=X.items[n-1],{slot,c,g}=xcase(it),S=xsteps(c,g),N=S.st.length,end=it.n>=N;if(!it.c)it.c=S.st.map(x=>x.c);if(end&&!it.done){it.done=1;save()}
+ const n=xm,one=xone,X=one?{items:[one]}:mem.x,it=X.items[n-1],{slot,c,g}=xcase(it),S=xsteps(c,g),N=S.st.length,end=it.n>=N;if(!it.c)it.c=S.st.map(x=>x.c);if(end&&!it.done){it.done=1;save()}
  xrun=!end&&!it.o&&!S.st[it.n].qa;
  const step=(s,i)=>{const now=i===it.n&&!end,my=it.a[i],hd=`<h2><b>${i+1}</b>${esc(s.t)}</h2>`;
   if(i>it.n)return`<li class="xl">${hd}</li>`;
-  if(now&&!it.o&&!s.qa)return`<li class="xd xnow" id="xs${i}">${hd}${s.nb?`<p class="nb">${s.nb}</p>`:''}<p class="ask">${s.q}</p>${s.give?`<div class="give">${s.give.map(line).join('')}</div>`:''}<textarea class="xa" data-i="${i}" rows="4" placeholder="พิมพ์คำตอบ หรือคิดในใจแล้วกดดูเฉลย" aria-label="คำตอบของคุณ ${esc(s.t)}">${esc(my||'')}</textarea><button class="xb" data-i="${i}">ดูเฉลย ${esc(s.t)}</button></li>`;
+  if(now&&!it.o&&!s.qa)return`<li class="xd xnow" id="xs${i}">${hd}${s.nb?`<p class="nb">${s.nb}</p>`:''}<p class="ask">${s.q}</p>${s.give?`<div class="give">${s.give.map(l=>line(l)).join('')}</div>`:''}<textarea class="xa" data-i="${i}" rows="4" placeholder="พิมพ์คำตอบ หรือคิดในใจแล้วกดดูเฉลย" aria-label="คำตอบของคุณ ${esc(s.t)}">${esc(my||'')}</textarea><button class="xb" data-i="${i}">ดูเฉลย ${esc(s.t)}</button></li>`;
   return`<li class="xd ${now?'xnow':''}" id="xs${i}">${hd}${my?`<div class="mine"><small>คำตอบของคุณ</small><p>${esc(my)}</p></div>`:''}${s.qa?`<p class="ask">${s.q}</p>`:''}
-   <div class="key">${s.kt?`<h3>${s.kt}</h3>`:''}${s.key.map(line).join('')}${s.more?`<details class="xmore"><summary>${s.more[0]}</summary>${duoHead(s.c?'pe':'hx')}${s.more[1].map(l=>line(l,1)).join('')}</details>`:''}</div>
+   <div class="key">${s.kt?`<h3>${s.kt}</h3>`:''}${s.key.map(l=>line(l)).join('')}${s.more?`<details class="xmore"><summary>${s.more[0]}</summary>${duoHead(s.c?'pe':'hx')}${s.more[1].map(l=>line(l,1)).join('')}</details>`:''}</div>
    <div class="xr" role="group" aria-label="ให้คะแนนตัวเอง ${esc(s.t)}"><span>${now?'ให้คะแนนตัวเอง แล้วไปช่วงถัดไป':'คะแนนที่ให้ตัวเอง แตะเพื่อแก้ได้'}</span>${[2,1,0].map(v=>`<button data-i="${i}" data-v="${v}" aria-pressed="${it.r[i]===v}">${XR[v]}</button>`).join('')}</div></li>`};
- $('#main').innerHTML=`<article class="topic xm"><div class="xtb${xmin()?'':' free'}" id="xtb" role="timer" aria-label="${xmin()?'เวลาที่เหลือของข้อนี้':'เวลาตอบของข้อนี้'}"><a href="#exam" aria-label="กลับไปชุดข้อสอบ">ข้อ ${n}/${X.items.length}</a><div class="xtr"><i id="xfill" style="width:${xmin()?Math.max(0,100-it.t/xmin()/.6).toFixed(2):0}%"></i></div><b id="xclock"></b><span class="sr" id="xsay" aria-live="polite"></span></div>
- <h1><span class="num" aria-hidden="true">${n}</span><span>ข้อ ${n} จาก ${X.items.length} ${esc(slot.n)}</span></h1>
- <div class="lec"><div class="door">${S.door.map(line).join('')}</div><ol class="xs">${S.st.map(step).join('')}</ol>
- ${end?`<section class="xe" id="xend"><h2>เฉลยข้อนี้: ${esc(g.t)}</h2><p class="xmeta"><span>${esc(c.cc)}${c.th?` ${esc(c.th)}`:''}</span><span>${esc(c.sub.name)}</span><span>คะแนนตัวเอง ${xscore([it]).p}%</span><span>เวลาตอบ ${mmss(it.t)}</span></p>${S.hint.map(line).join('')}
- <p class="gos"><a class="go" href="${X.items[n]?`#exam-${n+1}`:'#exam'}">${X.items[n]?`ไปข้อ ${n+1}`:'ดูสรุปผล'}</a><a class="go alt" href="#${c.id}-${g.s[0][0]}">เปิดบทเรียนของโรคนี้</a><button class="xn" id="xredo">ทำข้อนี้ใหม่</button></p></section>`:''}</div></article>`;
+ $('#main').innerHTML=`<article class="topic xm"><div class="xtb${xmin()?'':' free'}" id="xtb" role="timer" aria-label="${xmin()?'เวลาที่เหลือของข้อนี้':'เวลาตอบของข้อนี้'}">${one?`<a href="#${c.id}" aria-label="กลับไป ${esc(c.cc)}">กลับ</a>`:`<a href="#exam" aria-label="กลับไปชุดข้อสอบ">ข้อ ${n}/${X.items.length}</a>`}<div class="xtr"><i id="xfill" style="width:${xmin()?Math.max(0,100-it.t/xmin()/.6).toFixed(2):0}%"></i></div><b id="xclock"></b><span class="sr" id="xsay" aria-live="polite"></span></div>
+ <h1>${one?`<span>ทดลองสอบ: ${esc(g.t)}</span>`:`<span class="num" aria-hidden="true">${n}</span><span>ข้อ ${n} จาก ${X.items.length} ${esc(slot.n)}</span>`}</h1>
+ <div class="lec"><div class="door">${S.door.map(l=>line(l)).join('')}</div><ol class="xs">${S.st.map(step).join('')}</ol>
+ ${end?`<section class="xe" id="xend"><h2>เฉลยข้อนี้: ${esc(g.t)}</h2><p class="xmeta"><span>${esc(c.cc)}${c.th?` ${esc(c.th)}`:''}</span><span>${esc(c.sub.name)}</span><span>คะแนนตัวเอง ${xscore([it]).p}%</span><span>เวลาตอบ ${mmss(it.t)}</span></p>${S.hint.map(l=>line(l)).join('')}
+ <p class="gos"><a class="go" href="${one?'#'+c.id:X.items[n]?`#exam-${n+1}`:'#exam'}">${one?`กลับไป ${esc(base(c))}`:X.items[n]?`ไปข้อ ${n+1}`:'ดูสรุปผล'}</a><a class="go alt" href="#${c.id}-${g.s[0][0]}">เปิดบทเรียนของโรคนี้</a><button class="xn" id="xredo">ทำข้อนี้ใหม่</button></p></section>`:''}</div></article>`;
  const rd=$('#xredo');if(rd)rd.onclick=()=>{if(!rd._ok){rd._ok=1;rd.textContent='ยืนยันทำใหม่ คำตอบและคะแนนข้อนี้จะถูกล้าง';return}Object.assign(it,{a:{},r:{},n:0,o:0,t:0,done:0});save();halt();xst();scrollTo(0,0)};
  $$('.xa').forEach(a=>a.oninput=()=>{it.a[a.dataset.i]=a.value;clearTimeout(a._t);a._t=setTimeout(save,600)});
  $$('.xb').forEach(b=>b.onclick=()=>{const a=$('.xa');if(a)it.a[b.dataset.i]=a.value.trim();it.o=1;save();halt();xst('xs'+b.dataset.i)});
@@ -261,7 +270,7 @@ const cues=i=>(P[i].dataset.c||'').split('|'),stage=()=>$('.stage');
 const show=(i,k)=>{sub=k;const s=stage();if(s)Stage.point(s,i?cues(i)[k]:'')};
 const tap=()=>own&&!sound&&Voice.kind==='claude';
 const where=()=>{const f=mem.last&&find(mem.last),m=f&&(!ch||f.c===ch)?f:null,c=ch||Book.chapters.find(c=>c.sub.g==='med');if(!c)return{k:'home',t:''};return m?{k:mem.last,t:`เรียนต่อ: ${base(m.c)} ${m.s.g.t?m.s.g.t+' ':''}${m.s[1]}`}:{k:key(c,secs(c)[0]),t:`กดเล่นเพื่อฟัง ${base(c)}`}};
-const tell=m=>$('#now').textContent=m||(!sec&&!xm?where().t:tap()?'แตะรูปลำโพงเพื่อเปิดเสียง':Voice.kind==='silent'?(Voice.info.off?'เสียงอ่านถูกปิดไว้ เปิดได้ที่เมนู Permissions':'เครื่องนี้ไม่มีเสียงไทย แตะรูปลำโพงเพื่อดูวิธีแก้'):xm?`จำลองสอบ ข้อ ${xm} แตะบรรทัดเพื่อฟัง`:`${base(ch)}: ${grp.t?grp.t+' ':''}${sec[1]}`);
+const tell=m=>$('#now').textContent=m||(!sec&&!xm?where().t:tap()?'แตะรูปลำโพงเพื่อเปิดเสียง':Voice.kind==='silent'?(Voice.info.off?'เสียงอ่านถูกปิดไว้ เปิดได้ที่เมนู Permissions':'เครื่องนี้ไม่มีเสียงไทย แตะรูปลำโพงเพื่อดูวิธีแก้'):xm?`${xone?'ทดลองสอบ':'จำลองสอบ ข้อ '+xm} แตะบรรทัดเพื่อฟัง`:`${base(ch)}: ${grp.t?grp.t+' ':''}${sec[1]}`);
 function mark(i,quiet){
  tm.forEach(clearTimeout);tm=[];P.forEach((p,k)=>p.classList.toggle('on',k===i));cur=i;$('#seek').value=i;if(sec){mem.at=i;mem.last=route;save()}show(i,0);
  const d=P[i].closest('details');if(d&&!d.open&&!P[i].closest('summary'))d.open=true;P[i].closest('.b,.n,li,.rv,.tb section')?.classList.add('see');
@@ -306,5 +315,5 @@ DeviceVoice.smooth?.(!mem.two);Voice.prefer(mem.voice);if(mem.off&&Date.now()-me
 Stage.pick=c=>{const tab=c.endsWith(':');if(tab&&state==='idle')return;const i=P.findIndex((p,k)=>k&&(p.dataset.c||'').split('|').some(x=>tab?x.startsWith(c):x===c));if(i>0&&i!==cur)play(i)};
 // an exam paper from an older edition whose cases are gone cannot be opened: start afresh
 const paperOK=X=>{try{return Array.isArray(X.items)&&X.items.length>0&&X.items.every(i=>{const k=xcase(i);return isObj(i.a)&&isObj(i.r)&&k.slot&&k.c&&k.g})}catch(e){return false}};
-return{start(){if(mem.x&&!paperOK(mem.x))delete mem.x;go(location.hash.slice(1)||'home')},exam:{slots:XS,pool:xpool,steps:xsteps,load,pick:xpick}}
+return{start(){if(mem.x&&!paperOK(mem.x))delete mem.x;Object.keys(mem.xo).forEach(k=>{const i=mem.xo[k];if(!paperOK({items:[i]})||i.id!==k)delete mem.xo[k]});go(location.hash.slice(1)||'home')},exam:{slots:XS,pool:xpool,steps:xsteps,load,pick:xpick}}
 })();

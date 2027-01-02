@@ -103,6 +103,8 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;backgroun
 .xhd{display:grid;grid-template-columns:76px minmax(0,1fr);gap:16px;align-items:center;padding:16px 18px;border-radius:22px;color:#fff;background:linear-gradient(135deg,#e5304f,#b0102f 52%,#74091f)}.xhd h1{font-size:27px;line-height:1.15}.xhd p{font-weight:600;margin-top:2px}
 .xgo{background:linear-gradient(135deg,#e5304f,#b0102f)!important;color:#fff!important}
 /* countdown */
+/* the button at each disease that opens it as one exam station */
+.xtry{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:10px}.ccp .xtry{font-size:16px;color:inherit}.xtg{display:inline-flex;align-items:center;gap:9px;min-height:46px;padding:5px 18px 5px 9px;border-radius:99px;background:linear-gradient(135deg,#e5304f,#b0102f);color:#fff;font-weight:700;font-size:16px;line-height:1.3;text-decoration:none}.xtg .xi *{animation:none!important}.xtg .xi circle[class^=xd]{opacity:1}.xts{display:inline-flex;align-items:center;min-height:44px;font-size:15px;font-weight:600}
 .xtb{position:sticky;top:var(--top);z-index:5;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;min-height:44px;margin:-14px 0 8px;padding:6px 0;background:var(--bg);border-bottom:1.5px solid var(--line);font-size:14.5px}
 .xtb>a,.xtb>span{font-weight:700;color:var(--c);text-decoration:none;white-space:nowrap}.xtb>a{min-height:32px;display:flex;align-items:center}
 .xtr{height:16px;border-radius:8px;background:var(--line);overflow:hidden}.xtr i{display:block;height:100%;border-radius:8px;background:var(--band);transition:width 1s linear,background .3s}

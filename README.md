@@ -2,6 +2,8 @@
 
 เว็บเรียน OSCE สำหรับสอบ NL3 แยกตาม chief complaint ใน 7 วิชา พร้อมเสียงอ่าน flashcard และ checklist
 
+ทุกโรคมีปุ่ม **ทดลองสอบ** เปิดเป็นข้อสอบ 1 ข้อแบบเดียวกับจำลองสอบ 10 ข้อ
+
 เปิดเว็บ: https://kunakorndev.github.io/PocketOSCE/
 
 <a href="https://github.com/KunakornDev/PocketOSCE/raw/main/files/NL3_OSCE_Master.pdf"><img src="files/download-button.png" width="400" alt="ดาวน์โหลด NL3 OSCE Master (PDF)"></a>
